@@ -143,6 +143,46 @@
    "definition": "SELECT 'audit_entries:' || a.id::text AS ref_source,\n       'audit'::text                                       AS nature,\n       a.occurred_at                                       AS quand,\n       a.actor_name                                        AS qui,\n       a.actor_user_id::text                               AS qui_ref,\n       a.actor_role                                        AS qui_role,\n       a.area                                              AS action,\n       a.object_ref                                        AS objet,\n       a.change                                            AS detail,\n       CASE WHEN a.object_ref ~ '^[A-Z]{3}-[0-9]{3}$' THEN a.object_ref END AS projet,\n       NULL::text                                          AS qui_matricule\nFROM ingenium.audit_entries a",
    "description": "Journal d'audit d'Ingenium au contrat commun D18 v1 (matrix.journal_unifie) : ref_source, nature, quand, qui, qui_ref, qui_role, action, objet, detail, projet (code de projet Keystone quand l'objet en est un), qui_matricule (toujours nul : Ingenium ne garde pas le matricule de ses utilisateurs). Lecteur : matrix_app (convention de partage/90-droits.sql).",
    "note": "Requête de référence : src/server/publications/definitions.ts d'Ingenium (PUB_JOURNAL, testée par definitions.test.ts ; le motif du code projet y vient de PG_FORMATS.projectCode, recopié ici). À appliquer une fois le schéma ingenium créé (ajouts/ingenium.sql) et la table ingenium.audit_entries migrée par Ingenium : avant, « Appliquer » échoue sans rien changer."
+  },
+  {
+   "vue": "modulus.pub_clients",
+   "demande": "Modulus → Matrix, M-3 du 30/11/2026 (réponse D-16 du propriétaire : Modulus est le CRM du groupe), « validé » du propriétaire du 30/11/2026",
+   "mode": "sql",
+   "definition": "SELECT c.id,\n       c.name,\n       c.code3,\n       c.subsidiary_code                                   AS filiale_code,\n       c.code,\n       CASE c.kind WHEN 'subsidiary' THEN 'filiale' WHEN 'mining_site' THEN 'site_minier' ELSE 'externe' END AS type,\n       c.status                                            AS statut,\n       c.segment,\n       c.country                                           AS pays,\n       c.city                                              AS ville,\n       coalesce((SELECT jsonb_agg(jsonb_build_object('code', s.code, 'nom', s.name, 'type', s.kind, 'pays', s.country, 'ville', s.city) ORDER BY s.name)\n                 FROM modulus.customer_sites s WHERE s.customer_id = c.id AND s.archived_at IS NULL), '[]'::jsonb) AS sites,\n       c.archived_at                                       AS archive_le,\n       greatest(c.updated_at, (SELECT max(s.updated_at) FROM modulus.customer_sites s WHERE s.customer_id = c.id)) AS maj_le\nFROM modulus.customers c",
+   "description": "Registre des clients de Modulus (CRM, contrat docs/spec/07-crm.md § 5 de Modulus) : une ligne par client, prospects et clients archivés compris. Commence par les colonnes de keystone.pub_clients (contrat D16 v1 + D21 : id, name, code3, filiale_code), pour que ses lecteurs basculent sans changement, puis code, type (filiale | site_minier | externe), statut, segment, pays, ville, sites (jsonb), archive_le, maj_le. Jamais un contact, un prix, un coût ni une activité. Lecteur : keystone_app.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Modulus (PUB_CLIENTS, colonnes PUB_CLIENTS_COLUMNS, testée par definitions.test.ts), recopiée telle quelle. À appliquer une fois le schéma modulus migré avec le registre des clients (livraison 1 de Modulus, tables customers et customer_sites) : avant, « Appliquer » échoue sans rien changer. Point 3 de M-3 (retrait de keystone.pub_clients) non traité : demande séparée le moment venu."
+  },
+  {
+   "vue": "vector.pub_expeditions",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "mode": "sql",
+   "definition": "SELECT (SELECT min(r.project_code) FROM vector.shipment_allocations a JOIN vector.shipment_requests r ON r.id = a.request_id\n          WHERE a.shipment_id = s.id AND r.project_source = 'keystone') AS projet_code,\n       coalesce(s.keystone_ref, s.ref)                     AS expedition_ref,\n       s.title                                             AS equipements,\n       CASE coalesce(CASE WHEN s.state IN ('on_hold', 'cancelled') THEN s.previous_state END, CASE WHEN s.state IN ('on_hold', 'cancelled') THEN 'draft' ELSE s.state END)\n         WHEN 'planned' THEN 'draft' WHEN 'draft' THEN 'draft' WHEN 'booked' THEN 'prepared' WHEN 'delivered' THEN 'arrived'\n         ELSE coalesce(CASE WHEN s.state IN ('on_hold', 'cancelled') THEN s.previous_state END, s.state) END                                  AS statut,\n       CASE WHEN s.mode IN ('road', 'sea', 'air', 'multimodal') THEN s.mode WHEN s.mode = 'express' THEN 'air' ELSE 'multimodal' END AS mode,\n       s.incoterm                                          AS incoterm,\n       s.incoterm_place                                    AS incoterm_lieu,\n       coalesce(fs.name, s.from_address)                   AS origine,\n       coalesce(ts.name, s.to_address)                     AS destination,\n       s.etd,\n       s.eta,\n       s.atd                                               AS depart_reel_le,\n       s.ata                                               AS arrivee_reelle_le,\n       s.delivered_on                                      AS receptionnee_le,\n       (SELECT count(*)::int FROM vector.loads l WHERE l.shipment_id = s.id) AS nb_chargements,\n       (SELECT count(*)::int FROM vector.incidents i WHERE i.shipment_id = s.id AND i.state IN ('open', 'claimed')) AS nb_reserves_ouvertes,\n       s.updated_at                                        AS maj_le,\n       s.ref                                               AS vector_ref,\n       s.state                                             AS statut_vector,\n       coalesce(s.latest_eta, b.eta, s.eta)                AS eta_courante,\n       (SELECT count(*)::int FROM vector.packages p WHERE p.shipment_id = s.id) AS nb_colis,\n       (SELECT coalesce(sum(p.gross_kg), 0) FROM vector.packages p WHERE p.shipment_id = s.id) AS poids_brut_kg\nFROM vector.shipments s\nLEFT JOIN vector.sites fs ON fs.code = s.from_site\nLEFT JOIN vector.sites ts ON ts.code = s.to_site\nLEFT JOIN vector.bookings b ON b.shipment_id = s.id",
+   "description": "Expéditions de Vector : contrat R-158 v1 de keystone.pub_expeditions repris colonne pour colonne (projet_code = projet Keystone seulement, statut dans le vocabulaire de Keystone), puis en fin vector_ref, statut_vector, eta_courante, nb_colis, poids_brut_kg. Jamais une valeur, un prix, un coût ni un contact du transitaire. Lecteurs : keystone_app, arche_app.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Vector (PUB_EXPEDITIONS, gabarit KEYSTONE_STATUS déplié ; colonnes R158_COLUMNS en tête, testée par definitions.test.ts). À appliquer une fois le schéma vector migré par Vector. Ensuite Arche bascule sa lecture de keystone.pub_expeditions vers cette vue (DA-1 de Vector)."
+  },
+  {
+   "vue": "vector.pub_colis",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "mode": "sql",
+   "definition": "SELECT s.ref AS expedition_ref, p.number AS colis_no, p.type AS type_colis, p.length_cm AS longueur_cm, p.width_cm AS largeur_cm,\n       p.height_cm AS hauteur_cm, p.gross_kg AS poids_brut_kg, p.net_kg AS poids_net_kg, l.part_ref AS article_ref, l.description AS designation,\n       l.quantity AS quantite, l.unit AS unite, l.hs_code AS code_sh, l.origin_country AS origine, s.updated_at AS maj_le\nFROM vector.packages p JOIN vector.shipments s ON s.id = p.shipment_id LEFT JOIN vector.package_lines l ON l.package_id = p.id",
+   "description": "Colis des expéditions de Vector : une ligne par colis et par ligne de contenu (expédition, n°, type, dimensions, poids, article, désignation, quantité, unité, code SH, origine) pour le pointage de réception dans Keystone. Jamais une valeur. Lecteur : keystone_app.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Vector (PUB_COLIS), recopiée telle quelle. À appliquer une fois le schéma vector migré par Vector."
+  },
+  {
+   "vue": "vector.pub_demandes",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "mode": "sql",
+   "definition": "SELECT r.ref AS demande_ref, r.origin AS origine, r.title AS titre, r.project_code AS projet_code, r.cost_code AS code_cout, r.ready_on AS prete_le,\n       r.needed_on AS besoin_le, r.urgency AS urgence, r.state AS statut,\n       (SELECT string_agg(s.ref, ', ' ORDER BY s.ref) FROM vector.shipment_allocations a JOIN vector.shipments s ON s.id = a.shipment_id WHERE a.request_id = r.id) AS expeditions,\n       r.updated_at AS maj_le,\n       r.project_source AS projet_source,\n       r.modulus_deal_ref AS affaire_modulus,\n       r.modulus_offer_letter AS offre_modulus,\n       r.order_ref AS commande_ref\nFROM vector.shipment_requests r",
+   "description": "Demandes d'expédition de Vector et leur état (écran projet de Keystone ; Modulus pour ses commandes de pièces de rechange), puis en fin projet_source (keystone | chrono), affaire_modulus, offre_modulus, commande_ref (réponse D-3). Jamais une valeur. Lecteurs : keystone_app, modulus_app.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Vector (PUB_DEMANDES), recopiée telle quelle. À appliquer une fois le schéma vector migré par Vector."
+  },
+  {
+   "vue": "vector.pub_couts_expeditions",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "mode": "sql",
+   "definition": "SELECT s.ref AS expedition_ref, r.project_code AS projet_code, r.cost_code AS code_cout, c.category AS categorie, c.currency AS devise,\n       c.quoted AS cote, c.invoiced AS facture, c.invoice_date AS facture_le, c.reconciled AS rapproche, c.updated_at AS maj_le,\n       r.project_source AS projet_source\nFROM vector.cost_lines c JOIN vector.shipments s ON s.id = c.shipment_id\nLEFT JOIN LATERAL (SELECT r.project_code, r.cost_code, r.project_source FROM vector.shipment_allocations a JOIN vector.shipment_requests r ON r.id = a.request_id\n                   WHERE a.shipment_id = s.id ORDER BY r.ref LIMIT 1) r ON true",
+   "description": "Coûts des expéditions de Vector par expédition, catégorie et imputation (projet, poste), coté et facturé, puis en fin projet_source. Lecteurs : keystone_app (droit Finance de Keystone), matrix_app.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Vector (PUB_COUTS_EXPEDITIONS), recopiée telle quelle. À appliquer une fois le schéma vector migré par Vector."
   }
  ],
  "liens": [
@@ -600,6 +640,69 @@
    "nature": "lecture",
    "demande": "Keystone, 27/11/2026 (ING-29)",
    "motif": "Équipe des projets Keystone : un projet apparaît pour les membres de son équipe, un projet confidentiel n'est montré qu'à eux"
+  },
+  {
+   "vue": "modulus.pub_clients",
+   "lecteur": "keystone_app",
+   "nature": "lecture",
+   "demande": "Modulus → Matrix, M-3 du 30/11/2026 (réponse D-16 du propriétaire : Modulus est le CRM du groupe), « validé » du propriétaire du 30/11/2026",
+   "motif": "Keystone lit ses clients dans Modulus, source unique de la liste des clients (demande K-4 de Modulus à Keystone) ; rien n'est copié hors du miroir en lecture"
+  },
+  {
+   "vue": "keystone.pub_clients",
+   "lecteur": "modulus_app",
+   "nature": "lecture",
+   "demande": "Modulus → Matrix, M-3 du 30/11/2026 (réponse D-16 du propriétaire : Modulus est le CRM du groupe), « validé » du propriétaire du 30/11/2026",
+   "motif": "Reprise unique des clients de Keystone dans le registre des clients de Modulus (spec 07 § 6 de Modulus), journalisée ; lien à retirer après la reprise"
+  },
+  {
+   "vue": "vector.pub_expeditions",
+   "lecteur": "keystone_app",
+   "nature": "lecture",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "motif": "Écran Expéditions de Keystone en lecture de Vector (liste, état, ETA, lien profond) et jalon arrivee_site de pub_jalons_projets"
+  },
+  {
+   "vue": "vector.pub_expeditions",
+   "lecteur": "arche_app",
+   "nature": "lecture",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "motif": "Expéditions des CAPEX d'Arche, lues jusqu'ici dans keystone.pub_expeditions (bascule DA-1 de Vector, colonnes identiques)"
+  },
+  {
+   "vue": "vector.pub_colis",
+   "lecteur": "keystone_app",
+   "nature": "lecture",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "motif": "Contrôle colisage ↔ nomenclature et pointage de la réception sur site dans Keystone"
+  },
+  {
+   "vue": "vector.pub_demandes",
+   "lecteur": "keystone_app",
+   "nature": "lecture",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "motif": "État des demandes d'expédition d'un projet sur l'écran projet de Keystone"
+  },
+  {
+   "vue": "vector.pub_demandes",
+   "lecteur": "modulus_app",
+   "nature": "lecture",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "motif": "Modulus suit l'expédition de ses commandes de pièces de rechange (demande DMO-1 de Vector à Modulus, réponse D-3)"
+  },
+  {
+   "vue": "vector.pub_couts_expeditions",
+   "lecteur": "keystone_app",
+   "nature": "lecture",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "motif": "Coûts d'expédition imputés aux projets, pour le rôle Finance de Keystone"
+  },
+  {
+   "vue": "vector.pub_couts_expeditions",
+   "lecteur": "matrix_app",
+   "nature": "lecture",
+   "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
+   "motif": "Contrôle de cohérence des coûts d'expédition par Matrix (spec 05 § 1 de Vector)"
   }
  ]
 }

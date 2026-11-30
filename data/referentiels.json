@@ -1,5 +1,5 @@
 {
- "_lisezmoi": "Référentiels publiés par Matrix (décisions D14 sites, D15 organigramme, D17 pays, D21 zones et filiales du groupe ; liste des zones vide jusqu'à la liste réelle, question C-5 d'Arche ; filiale partenaire et son site de Saint-Martin-de-Crau, demande M-6 de Crucible). Valeurs de départ reprises de infra/postgres/partage/10-matrix-referentiels.sql ; en production, les modifications faites dans Matrix sont enregistrées dans /data/edition.json.",
+ "_lisezmoi": "Référentiels publiés par Matrix (décisions D14 sites, D15 organigramme, D17 pays, D21 zones et filiales du groupe ; filiale partenaire et son site de Saint-Martin-de-Crau, demande M-6 de Crucible ; zones AFN et AFO, filiales APM et SAI et leurs sites kenitra, thies et kaolack, fictifs, de la démonstration d'Arche, demande M-20 du 30/11/2026 ; la liste réelle des zones et des filiales est attendue, question C-5 d'Arche). Valeurs de départ reprises de infra/postgres/partage/10-matrix-referentiels.sql ; en production, les modifications faites dans Matrix sont enregistrées dans /data/edition.json.",
  "sites": [
   {
    "code": "lyon",
@@ -33,6 +33,39 @@
    "ordre": 40,
    "actif": true,
    "filiale_code": "SMC"
+  },
+  {
+   "code": "kenitra",
+   "libelle": "Kénitra — usine (APM, démonstration)",
+   "ville": "Kénitra",
+   "pays_iso2": "MA",
+   "ordre": 50,
+   "actif": true,
+   "filiale_code": "APM",
+   "latitude": 34.261,
+   "longitude": -6.58
+  },
+  {
+   "code": "thies",
+   "libelle": "Thiès — site (SAI, démonstration)",
+   "ville": "Thiès",
+   "pays_iso2": "SN",
+   "ordre": 60,
+   "actif": true,
+   "filiale_code": "SAI",
+   "latitude": 14.791,
+   "longitude": -16.926
+  },
+  {
+   "code": "kaolack",
+   "libelle": "Kaolack — usine (SAI, démonstration)",
+   "ville": "Kaolack",
+   "pays_iso2": "SN",
+   "ordre": 70,
+   "actif": true,
+   "filiale_code": "SAI",
+   "latitude": 14.152,
+   "longitude": -16.073
   }
  ],
  "organigramme": [
@@ -379,7 +412,30 @@
    "actif": true
   }
  ],
- "zones": [],
+ "zones": [
+  {
+   "code": "AFN",
+   "libelle": "Afrique du Nord (démonstration)",
+   "responsable": null,
+   "ordre": 10,
+   "actif": true,
+   "ouest": -18,
+   "nord": 38,
+   "est": 12,
+   "sud": 18
+  },
+  {
+   "code": "AFO",
+   "libelle": "Afrique de l'Ouest (démonstration)",
+   "responsable": null,
+   "ordre": 20,
+   "actif": true,
+   "ouest": -20,
+   "nord": 26,
+   "est": 16,
+   "sud": 2
+  }
+ ],
  "filiales": [
   {
    "code": "SMC",
@@ -388,6 +444,24 @@
    "zone_code": null,
    "devise": "EUR",
    "ordre": 10,
+   "actif": true
+  },
+  {
+   "code": "APM",
+   "nom": "Atlas Process Maroc",
+   "pays_iso2": "MA",
+   "zone_code": "AFN",
+   "devise": "MAD",
+   "ordre": 20,
+   "actif": true
+  },
+  {
+   "code": "SAI",
+   "nom": "Sahel Agro Industries",
+   "pays_iso2": "SN",
+   "zone_code": "AFO",
+   "devise": "XOF",
+   "ordre": 30,
    "actif": true
   }
  ]

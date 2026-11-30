@@ -12,6 +12,11 @@ const zone = (code, extra = {}) => ({ code, libelle: code, ordre: 0, actif: true
 const filiale = (code, extra = {}) => ({ code, nom: code, pays_iso2: 'MA', zone_code: null, devise: 'MAD', ordre: 0, actif: true, ...extra });
 // La filiale partenaire (SMC) porte le site de Saint-Martin-de-Crau de la liste de départ (M-6) : elle reste dans toute liste saisie.
 const SMC = filiale('SMC', { nom: 'Filiale partenaire', pays_iso2: 'FR', devise: 'EUR' });
+// Liste de départ (M-20) : zones AFN et AFO portées par les filiales fictives APM et SAI, qui portent les sites kenitra, thies
+// et kaolack. Une liste saisie les garde, sinon elle est refusée (valeur utilisée par une autre liste).
+const DEPART = JSON.parse(readFileSync(new URL('../data/referentiels.json', import.meta.url), 'utf8'));
+const ZONES = DEPART.zones;
+const SAI = DEPART.filiales.find(f => f.code === 'SAI');
 
 test('sans saisie : référentiels de départ (data/referentiels.json), aucune liste saisie', t => {
   const d = dossier(); t.after(() => rmSync(d, { recursive: true }));
@@ -33,28 +38,30 @@ test('codes et champs contrôlés comme dans le schéma matrix', t => {
 
 test('cadre d\'une zone arrondi à la précision de numeric(6,2)', t => {
   const d = dossier(); t.after(() => rmSync(d, { recursive: true }));
-  const [z] = enregistrerReferentiel(d, 'zones', [zone('MAG', { ouest: -17.126, nord: 37.5, est: 11.6, sud: 20.7 })], 'essai');
+  const [z] = enregistrerReferentiel(d, 'zones', [zone('MAG', { ouest: -17.126, nord: 37.5, est: 11.6, sud: 20.7 }), ...ZONES], 'essai');
   assert.equal(z.ouest, -17.13);
 });
 
 test('une valeur utilisée par une autre liste ne se retire pas', t => {
   const d = dossier(); t.after(() => rmSync(d, { recursive: true }));
-  enregistrerReferentiel(d, 'zones', [zone('MAG')], 'essai');
-  enregistrerReferentiel(d, 'filiales', [SMC, filiale('APM', { zone_code: 'MAG' })], 'essai');
-  assert.throws(() => enregistrerReferentiel(d, 'zones', [], 'essai'), /zone MAG est utilisée par la filiale APM/);
-  assert.throws(() => enregistrerReferentiel(d, 'filiales', [SMC, filiale('APM', { zone_code: 'EUR' })], 'essai'), /zone EUR absente/);
+  enregistrerReferentiel(d, 'zones', [zone('MAG'), ...ZONES], 'essai');
+  enregistrerReferentiel(d, 'filiales', [SMC, filiale('APM', { zone_code: 'MAG' }), SAI], 'essai');
+  assert.throws(() => enregistrerReferentiel(d, 'zones', ZONES, 'essai'), /zone MAG est utilisée par la filiale APM/);
+  assert.throws(() => enregistrerReferentiel(d, 'filiales', [SMC, filiale('APM', { zone_code: 'EUR' }), SAI], 'essai'), /zone EUR absente/);
   // Retirer la filiale partenaire alors que le site smc la porte : refusé.
-  assert.throws(() => enregistrerReferentiel(d, 'filiales', [filiale('APM', { zone_code: 'MAG' })], 'essai'), /filiale SMC est utilisée par le site smc/);
+  assert.throws(() => enregistrerReferentiel(d, 'filiales', [filiale('APM', { zone_code: 'MAG' }), SAI], 'essai'), /filiale SMC est utilisée par le site smc/);
+  // Retirer une filiale fictive de la démonstration (M-20) alors que ses sites la portent : refusé aussi.
+  assert.throws(() => enregistrerReferentiel(d, 'filiales', [SMC, filiale('APM', { zone_code: 'MAG' })], 'essai'), /filiale SAI est utilisée par le site thies/);
 });
 
 test('journal, listes saisies, liste inchangée sans écriture', t => {
   const d = dossier(); t.after(() => rmSync(d, { recursive: true }));
-  enregistrerReferentiel(d, 'zones', [zone('MAG')], 'claire');
+  enregistrerReferentiel(d, 'zones', [zone('MAG'), ...ZONES], 'claire');
   let e = fichier(d);
   assert.deepEqual(e.saisis, ['zones']);
   assert.deepEqual(e.journal.at(-1), { ...e.journal.at(-1), qui: 'claire', action: 'Référentiel modifié', objet: 'Zones', detail: 'ajout : MAG' });
-  assert.equal(preparerReferentiel(d, 'zones', [zone('MAG')]).inchange, true);
-  enregistrerReferentiel(d, 'zones', [zone('MAG', { libelle: 'Maghreb' })], 'claire');
+  assert.equal(preparerReferentiel(d, 'zones', [zone('MAG'), ...ZONES]).inchange, true);
+  enregistrerReferentiel(d, 'zones', [zone('MAG', { libelle: 'Maghreb' }), ...ZONES], 'claire');
   e = fichier(d);
   assert.equal(e.journal.at(-1).detail, 'modification : MAG');
   assert.equal(e.journal.length, 2);
@@ -62,7 +69,7 @@ test('journal, listes saisies, liste inchangée sans écriture', t => {
 
 test('liste reprise du serveur : journalisée, pas comptée comme saisie', t => {
   const d = dossier(); t.after(() => rmSync(d, { recursive: true }));
-  enregistrerReferentiel(d, 'zones', [zone('MAG')], 'claire');
+  enregistrerReferentiel(d, 'zones', [zone('MAG'), ...ZONES], 'claire');
   adopterReferentiels(d, { filiales: [filiale('APM')] }, 'serveur commun');
   const e = fichier(d);
   assert.deepEqual(e.saisis, ['zones']);
@@ -72,7 +79,7 @@ test('liste reprise du serveur : journalisée, pas comptée comme saisie', t => 
 
 test('ancien edition.json sans « saisis » : liste saisie = liste qui diffère de celle de départ', t => {
   const d = dossier(); t.after(() => rmSync(d, { recursive: true }));
-  enregistrerReferentiel(d, 'zones', [zone('MAG')], 'claire');
+  enregistrerReferentiel(d, 'zones', [zone('MAG'), ...ZONES], 'claire');
   const e = fichier(d); delete e.saisis;
   writeFileSync(join(d, 'edition.json'), JSON.stringify(e));
   assert.deepEqual([...referentielsSaisis(d)], ['zones']);

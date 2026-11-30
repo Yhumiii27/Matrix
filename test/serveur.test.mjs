@@ -2,13 +2,16 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const serveurs = [];
+// Zones de la liste de départ (M-20 : AFN et AFO de la démonstration d'Arche, portées par les filiales APM et SAI) : gardées
+// dans toute liste de zones saisie, sinon la saisie est refusée (zone utilisée par une filiale).
+const ZONES_DEPART = JSON.parse(readFileSync(join(RACINE, 'data/referentiels.json'), 'utf8')).zones;
 
 async function demarrer(env) {
   const data = mkdtempSync(join(tmpdir(), 'matrix-serveur-'));
@@ -87,10 +90,10 @@ test('saisie d\'un référentiel : contrôlée, enregistrée, publiée par GET',
   const mauvais = await put(libre, '/api/referentiels/zones', [{ code: 'm', libelle: 'x' }]);
   assert.equal(mauvais.status, 422);
   assert.match((await mauvais.json()).erreur, /code invalide/);
-  const r = await put(libre, '/api/referentiels/zones', [{ code: 'MAG', libelle: 'Maghreb', actif: true }, { code: 'OLD', libelle: 'Ancienne', actif: false }]);
+  const r = await put(libre, '/api/referentiels/zones', [...ZONES_DEPART, { code: 'MAG', libelle: 'Maghreb', actif: true }, { code: 'OLD', libelle: 'Ancienne', actif: false }]);
   assert.equal(r.status, 200);
-  assert.deepEqual((await (await fetch(libre + '/api/referentiels/zones')).json()).map(z => z.code), ['MAG']);
-  assert.equal((await (await fetch(libre + '/api/referentiels/zones?tous=1')).json()).length, 2);
+  assert.deepEqual((await (await fetch(libre + '/api/referentiels/zones')).json()).map(z => z.code).sort(), [...ZONES_DEPART.map(z => z.code), 'MAG'].sort());
+  assert.equal((await (await fetch(libre + '/api/referentiels/zones?tous=1')).json()).length, ZONES_DEPART.length + 2);
 });
 
 test('écritures : JSON exigé, origine étrangère refusée', async () => {
@@ -113,7 +116,7 @@ test('mot de passe : jamais de fenêtre du navigateur, page de connexion, Basic 
   // Scripts : Basic accepté.
   assert.equal((await fetch(protege + '/api/edition', { headers: basic('secret') })).status, 200);
   assert.equal((await fetch(protege + '/api/sante')).status, 200);
-  const r = await put(protege, '/api/referentiels/zones', [{ code: 'MAG', libelle: 'Maghreb' }], basic('secret'));
+  const r = await put(protege, '/api/referentiels/zones', [...ZONES_DEPART, { code: 'MAG', libelle: 'Maghreb' }], basic('secret'));
   assert.equal((await r.json()).edition.journal.at(-1).qui, 'claire');
 });
 
@@ -135,7 +138,7 @@ test('page de connexion : erreur dite, session posée, retour à la page demand�
   assert.equal((await fetch(protege + '/', { headers: session })).status, 200);
   // Un en-tête Basic étranger (authentification de l'hébergeur placée devant Matrix) ne bloque pas la session.
   assert.equal((await fetch(protege + '/api/edition', { headers: { ...session, authorization: 'Basic ' + Buffer.from('coolify:autre').toString('base64') } })).status, 200);
-  const r = await put(protege, '/api/referentiels/zones', [{ code: 'MAG', libelle: 'Maghreb' }, { code: 'EUR', libelle: 'Europe' }], session);
+  const r = await put(protege, '/api/referentiels/zones', [...ZONES_DEPART, { code: 'MAG', libelle: 'Maghreb' }, { code: 'EUR', libelle: 'Europe' }], session);
   assert.equal((await r.json()).edition.journal.at(-1).qui, 'Claire Bardet');
   // Écriture avec la session depuis une autre origine : refusée.
   assert.equal((await put(protege, '/api/referentiels/zones', [], { ...session, origin: 'https://ailleurs.example' })).status, 403);

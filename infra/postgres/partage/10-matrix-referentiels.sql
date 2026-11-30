@@ -128,8 +128,8 @@ ON CONFLICT (code) DO NOTHING;
 -- ── 3 bis. D21 Zones et filiales du groupe ───────────────────────────────
 -- Décision du 22/10/2026 (option A) : Matrix fait foi pour les zones, les filiales et leurs sites. Arche les lit au
 -- lieu de créer ses tables zones, subsidiaries et sites ; Keystone relie ses clients au code de la filiale
--- (clients.code3). Amorçage limité à la filiale partenaire (demande M-6 de Crucible, plus bas) : la liste réelle est attendue (question C-5 d'Arche) ; les filiales fictives de la
--- démonstration d'Arche (APM, SAI) restent dans Arche.
+-- (clients.code3). Amorçage limité à la filiale partenaire (demande M-6 de Crucible, plus bas) et aux zones, filiales et sites
+-- fictifs de la démonstration d'Arche (demande M-20, fin de la section 3 bis) : la liste réelle est attendue (question C-5 d'Arche).
 CREATE TABLE IF NOT EXISTS matrix.zones (
   code         text        NOT NULL,
   libelle      text        NOT NULL,
@@ -208,6 +208,25 @@ ALTER TABLE matrix.zones ADD CONSTRAINT zones_cadre_check CHECK (
   OR (ouest BETWEEN -180 AND 180 AND est BETWEEN -180 AND 180 AND sud BETWEEN -90 AND 90 AND nord BETWEEN -90 AND 90
       AND ouest < est AND sud < nord));
 COMMENT ON COLUMN matrix.zones.ouest IS 'Cadre géographique de la zone (carte d''Arche, bouton « Zone ») : longitude ouest, en degrés ; les quatre bornes ensemble ou aucune.';
+
+-- Demande M-20 d'Arche (30/11/2026, « validé » du propriétaire) : zones, filiales et sites FICTIFS de la démonstration
+-- d'Arche (groupe fictif de la bêta, décisions D-1 à D-8 d'Arche), pour que le miroir de matrix.pub_sites d'Arche retrouve
+-- ses sites par leur code (arche.sites.matrix_code). Noms, pays, devises, cadres et coordonnées repris du jeu de
+-- démonstration d'Arche (src/server/db/seed/demo.ts : DEMO_ZONES, DEMO_SUBSIDIARIES, DEMO_SITES). Amorçage seulement :
+-- Matrix fait foi ensuite ; à retirer quand la liste réelle (question C-5 d'Arche) les remplacera.
+INSERT INTO matrix.zones (code, libelle, ordre, ouest, nord, est, sud) VALUES
+  ('AFN', 'Afrique du Nord (démonstration)', 10, -18, 38, 12, 18),
+  ('AFO', 'Afrique de l''Ouest (démonstration)', 20, -20, 26, 16, 2)
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO matrix.filiales (code, nom, pays_iso2, zone_code, devise, ordre) VALUES
+  ('APM', 'Atlas Process Maroc', 'MA', 'AFN', 'MAD', 20),
+  ('SAI', 'Sahel Agro Industries', 'SN', 'AFO', 'XOF', 30)
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO matrix.sites (code, libelle, ville, pays_iso2, ordre, filiale_code, latitude, longitude) VALUES
+  ('kenitra', 'Kénitra — usine (APM, démonstration)', 'Kénitra', 'MA', 50, 'APM', 34.261, -6.58),
+  ('thies',   'Thiès — site (SAI, démonstration)',    'Thiès',   'SN', 60, 'SAI', 14.791, -16.926),
+  ('kaolack', 'Kaolack — usine (SAI, démonstration)', 'Kaolack', 'SN', 70, 'SAI', 14.152, -16.073)
+ON CONFLICT (code) DO NOTHING;
 
 -- ── 4. D15 Organigramme à niveaux ────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS matrix.organigramme (

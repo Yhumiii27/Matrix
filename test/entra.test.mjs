@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +56,8 @@ test('jeton signé : données, échéance, clé', () => {
 
 // ── Parcours complet ──────────────────────────────────────────────────────
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
+// Zones de départ (M-20 : AFN et AFO, portées par les filiales APM et SAI) : gardées dans une liste de zones saisie.
+const ZONES_DEPART = JSON.parse(readFileSync(join(RACINE, 'data/referentiels.json'), 'utf8')).zones;
 let fournisseur, base, proc, data;
 before(async () => {
   fournisseur = await demarrerFournisseur({ comptes: {
@@ -105,7 +107,7 @@ test('connexion Microsoft : page, administrateur, lecteur, refus sans rôle, ref
   assert.equal(a.url, `${base}/?vue=liens`);
   assert.ok(a.session);
   assert.deepEqual(await (await fetch(base + '/api/moi', { headers: { cookie: a.session } })).json(), { nom: 'Claire Bardet', role: 'admin', via: 'entra', entra: true });
-  const w = await fetch(base + '/api/referentiels/zones', { method: 'PUT', headers: { cookie: a.session, 'content-type': 'application/json' }, body: JSON.stringify([{ code: 'MAG', libelle: 'Maghreb' }]) });
+  const w = await fetch(base + '/api/referentiels/zones', { method: 'PUT', headers: { cookie: a.session, 'content-type': 'application/json' }, body: JSON.stringify([...ZONES_DEPART, { code: 'MAG', libelle: 'Maghreb' }]) });
   assert.equal(w.status, 200);
   assert.equal((await w.json()).edition.journal.at(-1).qui, 'Claire Bardet');
 

@@ -890,6 +890,174 @@
    "nature": "lecture",
    "demande": "Ingenium → Matrix, DI-M2 du 01/12/2026 (DI-K2 et DI-K3 de Keystone, PR Keystone#97 ; reprise de l'ingénierie par Ingenium, décision du propriétaire du 27/11/2026), « validé » du propriétaire du 01/12/2026",
    "motif": "Ingenium rattache chaque ligne d'ingénierie (nomenclature, repère, livrable) à un équipement du projet (R-185, ING-53)"
+  },
+  {
+   "vue": "clavis.pub_acces",
+   "lecteur": "modulus_app",
+   "nature": "lecture",
+   "demande": "Audit du 01/12/2026 de la suite (liens manquants) : Modulus lit ses droits dans clavis.pub_acces (MODULUS_ACCESS_FROM_CLAVIS, Norma § 6), sans lien préparé",
+   "motif": "Droits de la personne lus dans la base à la connexion et pendant la session (Norma § 6), sans copie de l'annuaire ; lecture impossible = refus"
+  },
+  {
+   "vue": "clavis.pub_acces",
+   "lecteur": "vector_app",
+   "nature": "lecture",
+   "demande": "Audit du 01/12/2026 de la suite (liens manquants) : Vector lit ses droits dans clavis.pub_acces (VECTOR_ACCESS_FROM_CLAVIS, Norma § 6), sans lien préparé",
+   "motif": "Droits de la personne lus dans la base à la connexion et pendant la session (Norma § 6), sans copie de l'annuaire ; lecture impossible = refus"
+  },
+  {
+   "vue": "arche.pub_editer",
+   "lecteur": "matrix_app",
+   "nature": "execution",
+   "demande": "M-19 (05/11/2026), fonction livrée par Arche (migration 0034_pub_editer) ; lien manquant relevé par l'audit du 01/12/2026 de la suite (liens manquants)",
+   "motif": "Éditeur de la visionneuse : l'administrateur IT corrige les lignes des tables de l'outil par sa fonction, avec ses règles et son journal ; jamais une colonne de droits.colonnes_sensibles (décision M-19)"
+  },
+  {
+   "vue": "crucible.pub_editer",
+   "lecteur": "matrix_app",
+   "nature": "execution",
+   "demande": "M-19 (05/11/2026), fonction livrée par Crucible (migration 0030_pub_editer) ; lien manquant relevé par l'audit du 01/12/2026 de la suite (liens manquants)",
+   "motif": "Éditeur de la visionneuse : l'administrateur IT corrige les lignes des tables de l'outil par sa fonction, avec ses règles et son journal ; jamais une colonne de droits.colonnes_sensibles (décision M-19)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "keystone_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "codex_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "cursus_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "vigie_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "arche_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "crucible_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "clavis_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "modulus_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "vector_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches",
+   "lecteur": "ingenium_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "« Mes tâches », « Mes approbations » et pastilles du tronc commun : tâches et approbations de toute la suite, filtrées par la personne connectée (personne_id)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "keystone_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "codex_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "cursus_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "vigie_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "arche_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "crucible_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "clavis_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "modulus_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "vector_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
+  },
+  {
+   "vue": "matrix.pub_taches_sources",
+   "lecteur": "ingenium_app",
+   "nature": "lecture",
+   "demande": "Contrat commun taches-v1 (Norma 2.4, décision du propriétaire du 27/11/2026, TA-1 et TA-16) : chaque outil reçoit un lien de lecture de matrix.pub_taches (partage/97-matrix-taches.sql)",
+   "motif": "Bandeau « <outil> : source indisponible » de « Mes tâches » et « Mes approbations » (état de chaque pub_taches)"
   }
  ]
 }

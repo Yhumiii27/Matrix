@@ -72,9 +72,10 @@ test('serveur : demande d\'un outil, jamais de rétrogradation d\'un lien autori
     // Nouveau motif sur une demande en attente.
     const r2 = await demanderLien(db, { ...lien, motif: 'Essai E-10 : motif précisé' }, 'arche (API)');
     assert.equal(r2.motif, 'Essai E-10 : motif précisé');
-    // Refusé par la DSI, puis redemandé : repasse en demande.
+    // Refusé par la DSI, puis redemandé par l'outil : reste refusé (seule l'administration le remet en demande).
     await db.query(`UPDATE matrix.liens SET statut = 'refuse', motif = 'non', decide_par = 'dsi', decide_le = now() WHERE vue = $1 AND lecteur = 'arche_app'`, [vue]);
-    assert.equal((await demanderLien(db, lien, 'arche (API)')).statut, 'demande');
+    const rr = await demanderLien(db, lien, 'arche (API)');
+    assert.deepEqual([rr.statut, rr.motif, rr.decide_par, rr.refuse], ['refuse', 'non', 'dsi', true]);
     // Autorisé : une nouvelle demande ne change rien.
     await db.query(`UPDATE matrix.liens SET statut = 'autorise', motif = 'ok', decide_par = 'dsi', decide_le = now() WHERE vue = $1 AND lecteur = 'arche_app'`, [vue]);
     const r3 = await demanderLien(db, lien, 'arche (API)');

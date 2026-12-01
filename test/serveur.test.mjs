@@ -29,8 +29,10 @@ async function demarrer(env) {
 }
 after(() => { for (const { p, data } of serveurs) { p.kill(); rmSync(data, { recursive: true, force: true }); } });
 
-let libre, protege, jeton;
-before(async () => { [libre, protege, jeton] = await Promise.all([demarrer({}), demarrer({ MATRIX_MOT_DE_PASSE: 'secret' }), demarrer({ MATRIX_TOKEN: 'jeton-essai' })]); });
+const JETON_VIGIE = 'v'.repeat(32), JETON_ARCHE = 'a'.repeat(32);
+let libre, protege, jeton, parOutil;
+before(async () => { [libre, protege, jeton, parOutil] = await Promise.all([demarrer({}), demarrer({ MATRIX_MOT_DE_PASSE: 'secret' }), demarrer({ MATRIX_TOKEN: 'jeton-essai' }),
+  demarrer({ MATRIX_TOKEN: 'jeton-essai', MATRIX_TOKENS: `vigie=${JETON_VIGIE},arche=${JETON_ARCHE}` })]); });
 
 const put = (base, chemin, corps, entetes = {}) => fetch(base + chemin, { method: 'PUT', headers: { 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) });
 
@@ -227,6 +229,18 @@ test('demandes d\'accès des outils (E-10) : jeton exigé, serveur commun exigé
   assert.match((await r.json()).erreur, /MATRIX_DATABASE_URL/);
   // Route libre du mot de passe de l'écran : le jeton suffit (les outils n'ont pas le mot de passe).
   assert.equal((await fetch(protege + '/api/demandes')).status, 503);
+});
+
+test('jetons par outil (MATRIX_TOKENS) : l’outil n’agit que pour lui-même, l’ancien jeton n’est plus accepté', async () => {
+  const doc = { schema: 'matrix.schema/1', app: 'vigie', declareLe: new Date().toISOString(), tables: [] };
+  const declarer = (jet, app) => fetch(parOutil + '/api/declarations', { method: 'POST', headers: { 'content-type': 'application/json', 'x-matrix-token': jet }, body: JSON.stringify({ ...doc, app }) });
+  assert.equal((await declarer('jeton-essai', 'vigie')).status, 401);
+  assert.equal((await declarer(JETON_ARCHE, 'vigie')).status, 403);
+  assert.equal((await declarer(JETON_VIGIE, 'vigie')).status, 200);
+  const demande = (jet, outil) => fetch(parOutil + '/api/demandes', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${jet}` }, body: JSON.stringify({ outil, vue: 'keystone.pub_projets', motif: 'Rattacher les CAPEX aux projets' }) });
+  assert.equal((await demande(JETON_ARCHE, 'keystone')).status, 403);
+  assert.equal((await demande(JETON_ARCHE, 'arche')).status, 409);   // jeton accepté ; le registre est sur le serveur commun
+  assert.match((await (await fetch(parOutil + '/api/sante')).json()).declarations, /jetons par outil : 2/);
 });
 
 test('glossaire et règles de qualité (M-04) : sur le serveur commun seulement, règles du fichier en repli', async () => {

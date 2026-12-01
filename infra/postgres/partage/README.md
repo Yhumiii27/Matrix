@@ -39,6 +39,7 @@ La convention :
 | 3 | `90-droits.sql` | `postgres` ou administrateur membre de `matrix_admin` | Contrôle des vues ; amorçage du registre `matrix.liens` avec la convention ; `GRANT` des liens autorisés, `REVOKE` des droits non autorisés (refusés, demandés ou hors registre) ; contrôle final par `droits.verifier()` |
 | — | `appliquer-liens.sh` | `postgres` (tâche planifiée) | Rejoue `90-droits.sql` quand le registre de Matrix et les droits posés divergent (« Application automatique du registre des liens » ci-dessous) |
 | 4 | `95-matrix-journal-unifie.sql` | `matrix_app` | `matrix.journal_unifie` (D18) |
+| 4 | `97-matrix-taches.sql` | `matrix_app` | `matrix.pub_taches` et `matrix.pub_taches_sources` (contrat taches-v1 de Norma 2.4) : réunion des `<outil>.pub_taches` conformes ; une vue absente, illisible ou hors contrat est laissée de côté (WARNING) et notée dans `pub_taches_sources` ; vide et typée si aucune n'est publiée. Rejouer `90-droits.sql` ensuite (liens des lecteurs) |
 | 4 | `96-matrix-rex-unifie.sql` | `matrix_app` | `matrix.rex_unifie` (D22) : union de `keystone.pub_rex` et `arche.pub_rex_v2` au contrat commun du REX ; une vue absente est laissée de côté (WARNING), une vue hors contrat fait échouer le fichier |
 
 Les fichiers de l'étape 2 sont indépendants entre eux et ne créent aucune vue : un échec y signale une migration d'outil pas encore passée.
@@ -54,6 +55,7 @@ psql "postgres://cursus_app:…@hôte:5432/atrium"  -v ON_ERROR_STOP=1 -1 -f par
 psql -h hôte -U postgres -d atrium -v ON_ERROR_STOP=1 -f partage/90-droits.sql   # sans -1 : le fichier ouvre sa transaction
 psql "postgres://matrix_app:…@hôte:5432/atrium"  -v ON_ERROR_STOP=1 -1 -f partage/95-matrix-journal-unifie.sql
 psql "postgres://matrix_app:…@hôte:5432/atrium"  -v ON_ERROR_STOP=1 -1 -f partage/96-matrix-rex-unifie.sql
+psql "postgres://matrix_app:…@hôte:5432/atrium"  -v ON_ERROR_STOP=1 -1 -f partage/97-matrix-taches.sql
 ```
 
 Tous les fichiers sont rejouables.

@@ -15,7 +15,7 @@
 // Variables d'environnement lues par declarerSchema :
 //   MATRIX_URL               adresse de Matrix (ex. https://matrix.exemple.fr, ou https://user:mdp@… derrière une
 //                            authentification HTTP) ; si absente, rien n'est envoyé
-//   MATRIX_TOKEN             jeton partagé avec Matrix, envoyé dans l'en-tête X-Matrix-Token
+//   MATRIX_TOKEN             jeton propre à l'outil (sa paire dans MATRIX_TOKENS de Matrix), en-tête X-Matrix-Token
 //   MATRIX_DECLARATIONS_DIR  dossier où écrire aussi la déclaration (utile sans réseau)
 //
 // L'envoi n'est jamais bloquant : en cas d'échec, l'outil démarre normalement et un avertissement est écrit.

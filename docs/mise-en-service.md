@@ -58,6 +58,7 @@ En `matrix_app`, sauf mention contraire (`partage/README.md`, « Fichiers et ord
 | 3.5 | `20` à `80` avec le rôle de chaque outil, **pas `60`** (« NE PLUS JOUER ») ; pas ceux d'un outil déjà repris par `14-reprise-publications.sql` | Contrôle des prérequis des outils. |
 | 3.6 | `psql -h hôte -U postgres -d atrium -v ON_ERROR_STOP=1 -f partage/90-droits.sql` (sans `-1`) | Convention des liens et droits des lecteurs. |
 | 3.7 | `95-matrix-journal-unifie.sql`, `96-matrix-rex-unifie.sql` (en `matrix_app`) | Journal et REX unifiés. |
+| 3.8 | `97-matrix-taches.sql` (en `matrix_app`), puis `90-droits.sql` de nouveau (ou le passage suivant d'`appliquer-liens.sh`) | Tâches et approbations de la suite (contrat taches-v1 de Norma 2.4) : `matrix.pub_taches` (vide tant qu'aucun outil ne publie sa `pub_taches`, une alerte par outil absent) et `matrix.pub_taches_sources` ; le second passage de `90-droits.sql` pose les liens de l'étape 6.27. |
 
 Vérification : `SELECT to_regclass('matrix.historique_schemas'), to_regclass('matrix.glossaire'), to_regclass('matrix.regles_qualite');` ne renvoie aucun nul, et `droits.verifier()` aucune erreur.
 
@@ -82,6 +83,7 @@ Variables à poser dans Coolify, sur le service Matrix :
 | `MATRIX_PUBLIC_URL` | `https://<adresse de Matrix>`, sans « / » final |
 | `MATRIX_SESSION_SECRET` | 32 caractères au moins, aléatoire : `openssl rand -base64 48`, sans « $ » ou avec l'option « littéral » de Coolify |
 | `MATRIX_MOT_DE_PASSE` | Gardé pour les scripts (`Authorization: Basic`, rôle administrateur) |
+| `MATRIX_TOKENS` | Un jeton par outil, `keystone=…,codex=…,…` (outils du registre de Norma, 32 caractères au moins, chacun tiré par `openssl rand -hex 32`, option « littéral » de Coolify). Poser **la même valeur** dans la variable `MATRIX_TOKEN` de chaque outil (sa propre paire seulement), puis retirer `MATRIX_TOKEN` du service Matrix : l'ancien jeton commun n'est plus accepté dès que `MATRIX_TOKENS` est posée. |
 | `MATRIX_ALERTES_DESTINATAIRES` | Adresses de la DSI, séparées par des virgules : active les alertes par e-mail |
 | `MATRIX_ALERTES_EXPEDITEUR` | La boîte d'envoi de l'étape 4, point 4 |
 
@@ -93,6 +95,7 @@ Puis redéployer.
 | 5.2 | `/connexion` propose « Se connecter avec Microsoft ». Une personne du rôle Administrateur arrive dans Matrix, son nom et son rôle dans l'en-tête. Une personne du rôle Lecture voit la visionneuse sans bouton d'édition. Un compte sans rôle voit « Accès non autorisé ». |
 | 5.3 | `/api/sante` : le champ `historique` indique le serveur commun. Santé › Qualité affiche les 12 règles reprises de `data/regles-qualite.json`. |
 | 5.4 | Le journal du conteneur affiche « Alertes par e-mail actives ». Après la première lecture du serveur, `/api/sante` (champ `alertes`) montre `dernierEnvoi` s'il y avait quelque chose à signaler, sans `derniereErreur`. Une erreur 403 signifie que `Mail.Send` ou la stratégie d'Exchange manque. |
+| 5.5 | `/api/sante` : `declarations` vaut « actives (jetons par outil : N) » ; le journal du conteneur n'affiche plus « MATRIX_TOKEN : jeton unique partagé ». Une demande de lien envoyée avec le jeton d'un outil au nom d'un autre répond 403. |
 
 ## 6. Écran Publications : demandes à traiter
 
@@ -124,6 +127,10 @@ Connecté en Administrateur, dans l'écran « Publications », bloc « Demandes 
 | 6.22 | `keystone.pub_numeros_projets` (« Enregistrer en brouillon », « Appliquer ») une fois la migration `0087` de Keystone (table `project_number_reservations`) déployée ; puis `keystone.pub_numeros_projets` → `vector_app`, `modulus_app`, `matrix_app` (lecture) | « Autoriser » pour chaque lien | Keystone DK-3 | `SELECT count(*) FROM keystone.pub_numeros_projets;` répond sans erreur ; `has_table_privilege('<lecteur>', 'keystone.pub_numeros_projets', 'SELECT')` renvoie `t` pour `vector_app`, `modulus_app` et `matrix_app` |
 | 6.23 | Les huit vues temporaires `keystone.pub_reprise_registre_ingenierie`, `pub_reprise_pid`, `pub_reprise_articles`, `pub_reprise_nomenclatures`, `pub_reprise_plans`, `pub_reprise_pack`, `pub_reprise_interfaces`, `pub_reprise_ce` (« Enregistrer en brouillon », puis « Appliquer », pour chacune ; par l'API : `PUT /api/publications/<vue>` puis `POST /api/publications/<vue>/appliquer`) ; puis le lien `… → ingenium_app` (lecture) de chacune | « Autoriser » pour chaque lien | Ingenium DI-M2 | `SELECT count(*) FROM keystone.pub_reprise_pid;` répond sans erreur, idem pour chaque vue ; `has_table_privilege('ingenium_app', 'keystone.pub_reprise_pid', 'SELECT')` renvoie `t` pour chacune (dans les 15 minutes pour une vue non reprise). Vues temporaires : retirées (publication et lien) à la demande d'Ingenium après l'import de chaque objet ; les tables de Keystone restent |
 | 6.24 | `keystone.pub_equipements_projet` (« Enregistrer en brouillon », « Appliquer » ; ou `PUT` puis `POST …/appliquer`) ; puis `keystone.pub_equipements_projet` → `ingenium_app` (lecture) | « Autoriser » | Ingenium DI-M2 (DI-K3 de Keystone) | `SELECT count(*) FROM keystone.pub_equipements_projet;` répond sans erreur ; `has_table_privilege('ingenium_app', 'keystone.pub_equipements_projet', 'SELECT')` renvoie `t` |
+
+| 6.25 | `clavis.pub_acces` → `modulus_app` et `clavis.pub_acces` → `vector_app` (lecture) | « Autoriser » pour chaque lien | Audit du 01/12/2026 | `has_table_privilege('modulus_app', 'clavis.pub_acces', 'SELECT')` et `has_table_privilege('vector_app', 'clavis.pub_acces', 'SELECT')` renvoient `t` ; ensuite `MODULUS_ACCESS_FROM_CLAVIS=on` et `VECTOR_ACCESS_FROM_CLAVIS=on` peuvent être posées |
+| 6.26 | `arche.pub_editer` → `matrix_app` et `crucible.pub_editer` → `matrix_app` (écriture) | « Autoriser » pour chaque lien | M-19, audit du 01/12/2026 | Visionneuse, une table d'Arche puis de Crucible : « Modifiable par l'outil (arche.pub_editer) », « (crucible.pub_editer) » ; « fonction absente » si la migration `0034_pub_editer` d'Arche ou `0030_pub_editer` de Crucible n'est pas passée |
+| 6.27 | `matrix.pub_taches` et `matrix.pub_taches_sources` → chaque `<outil>_app` (lecture, 20 liens), une fois l'étape 3.8 jouée | « Autoriser » pour chaque lien | Contrat taches-v1 (Norma 2.4) | `SELECT outil, etat FROM matrix.pub_taches_sources;` répond (dix lignes) ; `has_table_privilege('keystone_app', 'matrix.pub_taches', 'SELECT')` renvoie `t` (dans les 15 minutes : vue de `matrix_app`, posée par `90-droits.sql`). Pour chaque outil qui publie ensuite sa `pub_taches` : publication (« Enregistrer en brouillon », « Appliquer »), lien `<outil>.pub_taches` → `matrix_app` (lecture), puis rejouer `97-matrix-taches.sql` : sa ligne de `pub_taches_sources` passe à `ok` |
 
 Une publication refusée à l'application passe à l'état « erreur », avec le message de PostgreSQL ou du contrôle du serveur. La vue reste alors telle qu'elle était : il suffit de corriger, puis d'appliquer de nouveau. Si la visionneuse affiche « ne suit pas la convention » sur une fonction `pub_editer`, c'est l'outil qui doit la corriger, pas Matrix.
 

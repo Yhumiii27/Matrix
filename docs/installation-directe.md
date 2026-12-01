@@ -158,6 +158,9 @@ MATRIX_ENTRA_ISSUER=https://clavis.atrium.local
 MATRIX_ENTRA_CLIENT_ID=matrix
 MATRIX_ENTRA_CLIENT_SECRET=a-remplir
 MATRIX_ACCES_CLAVIS=on
+# Un jeton par outil (outil=jeton,… ; openssl rand -hex 32 chacun), la même valeur dans MATRIX_TOKEN de l'outil.
+# Vide : les outils ne déclarent rien et ne demandent aucun lien (docs/mise-en-service.md, étape 5).
+MATRIX_TOKENS=
 EOF
 chmod 600 *.env
 ```

@@ -192,6 +192,38 @@ test('dépôt : M-3 de Modulus et DM-3 de Vector (30/11/2026), contrats des requ
     ['vector.pub_couts_expeditions', 'keystone_app'], ['vector.pub_couts_expeditions', 'matrix_app']]) assert.ok(lien(vue, lecteur), `${lecteur} → ${vue}`);
 });
 
+test('dépôt : M-4 de Modulus et DK-3 de Keystone (01/12/2026), contrats des requêtes de référence, liens de lecture', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const depot = JSON.parse(await readFile(new URL('../data/publications-depot.json', import.meta.url), 'utf8'));
+  const def = vue => depot.publications.find(p => p.vue === vue)?.definition ?? assert.fail(`${vue} absente du dépôt`);
+  // modulus.pub_commandes_pieces : PUB_COMMANDES_PIECES_COLUMNS de Modulus, une ligne par article, sans prix, coût, marge ni remise.
+  assert.deepEqual(colonnesPubliees(def('modulus.pub_commandes_pieces')), ['affaire_ref', 'offre', 'commande_ref', 'ref_commande_client', 'numero_projet',
+    'client_code', 'client', 'site_livraison_code', 'site_livraison', 'pays_livraison', 'ville_livraison', 'date_souhaitee', 'commandee_le', 'ligne',
+    'article', 'designation', 'quantite', 'unite', 'statut', 'demande_vector_ref', 'maj_le']);
+  assert.doesNotMatch(def('modulus.pub_commandes_pieces'), /keur|price|cost|budget|margin|discount/i);
+  assert.match(def('modulus.pub_commandes_pieces'), /d\.kind = 'spare_parts'/);
+  // modulus.pub_configurations_vendues : mêmes colonnes qu'avant M-4, affaires de machines seulement (point 3).
+  assert.deepEqual(colonnesPubliees(def('modulus.pub_configurations_vendues')), ['configuration_ref', 'version', 'en_vigueur', 'affaire_ref', 'cas_vente',
+    'client', 'besoin_ref', 'commandee_le', 'ref_commande_client', 'projet_code', 'prix_vente_keur', 'delai_semaines', 'lignes', 'motif_avenant', 'maj_le']);
+  assert.match(def('modulus.pub_configurations_vendues'), /WHERE d\.kind = 'machines'$/);
+  assert.doesNotMatch(def('modulus.pub_configurations_vendues'), /budget|margin/i);
+  // keystone.pub_numeros_projets : PUB_NUMEROS_PROJETS_COLUMNS de Keystone ; jamais une personne.
+  assert.deepEqual(colonnesPubliees(def('keystone.pub_numeros_projets')), ['numero', 'code', 'client_code3', 'client', 'outil', 'reference', 'objet',
+    'reserve_le']);
+  assert.doesNotMatch(def('keystone.pub_numeros_projets'), /person|email|matricule/i);
+  // Chaque publication ne lit que le schéma de son outil ; aucun gabarit resté dans le texte.
+  for (const vue of ['modulus.pub_commandes_pieces', 'modulus.pub_configurations_vendues', 'keystone.pub_numeros_projets']) {
+    const outil = vue.split('.')[0];
+    for (const t of def(vue).matchAll(/\b(?:FROM|JOIN)\s+([a-z_]+\.[a-z_]+)/g)) assert.ok(t[1].startsWith(outil + '.'), `${vue} : ${t[1]}`);
+    assert.doesNotMatch(def(vue), /\$\{/, vue);
+  }
+  const lien = (vue, lecteur) => depot.liens.some(l => l.vue === vue && l.lecteur === lecteur && l.nature === 'lecture');
+  for (const [vue, lecteur] of [['modulus.pub_commandes_pieces', 'vector_app'], ['keystone.pub_numeros_projets', 'vector_app'],
+    ['keystone.pub_numeros_projets', 'modulus_app'], ['keystone.pub_numeros_projets', 'matrix_app']]) assert.ok(lien(vue, lecteur), `${lecteur} → ${vue}`);
+  // Aucun lecteur demandé pour pub_configurations_vendues dans M-4.
+  assert.ok(!depot.liens.some(l => l.vue === 'modulus.pub_configurations_vendues'));
+});
+
 const APP = process.env.MATRIX_TEST_DATABASE_URL, GESTION = process.env.MATRIX_TEST_GESTION_URL, ADMIN = process.env.MATRIX_TEST_ADMIN_URL;
 test('serveur : publier, lier, refuser une rupture de contrat ou une colonne sensible, retirer',
   { skip: !(APP && GESTION && ADMIN) && 'MATRIX_TEST_DATABASE_URL, MATRIX_TEST_GESTION_URL ou MATRIX_TEST_ADMIN_URL absent' }, async () => {

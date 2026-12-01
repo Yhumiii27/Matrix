@@ -183,6 +183,30 @@
    "definition": "SELECT s.ref AS expedition_ref, r.project_code AS projet_code, r.cost_code AS code_cout, c.category AS categorie, c.currency AS devise,\n       c.quoted AS cote, c.invoiced AS facture, c.invoice_date AS facture_le, c.reconciled AS rapproche, c.updated_at AS maj_le,\n       r.project_source AS projet_source\nFROM vector.cost_lines c JOIN vector.shipments s ON s.id = c.shipment_id\nLEFT JOIN LATERAL (SELECT r.project_code, r.cost_code, r.project_source FROM vector.shipment_allocations a JOIN vector.shipment_requests r ON r.id = a.request_id\n                   WHERE a.shipment_id = s.id ORDER BY r.ref LIMIT 1) r ON true",
    "description": "Coûts des expéditions de Vector par expédition, catégorie et imputation (projet, poste), coté et facturé, puis en fin projet_source. Lecteurs : keystone_app (droit Finance de Keystone), matrix_app.",
    "note": "Requête de référence : src/server/publications/definitions.ts de Vector (PUB_COUTS_EXPEDITIONS), recopiée telle quelle. À appliquer une fois le schéma vector migré par Vector."
+  },
+  {
+   "vue": "modulus.pub_configurations_vendues",
+   "demande": "Modulus → Matrix, M-4 du 01/12/2026 (DMO-1 de Vector, réponse D-3 du propriétaire : pièces de rechange), « validé » du propriétaire du 01/12/2026",
+   "mode": "sql",
+   "definition": "SELECT c.ref                                AS configuration_ref,\n       c.version,\n       c.version = (SELECT max(x.version) FROM modulus.sold_configurations x WHERE x.ref = c.ref) AS en_vigueur,\n       d.ref                                               AS affaire_ref,\n       d.sale_case                                         AS cas_vente,\n       cu.name                                             AS client,\n       d.capex_need                                        AS besoin_ref,\n       c.ordered_on                                        AS commandee_le,\n       c.customer_order_ref                                AS ref_commande_client,\n       c.keystone_project                                  AS projet_code,\n       c.total_sale_keur                                   AS prix_vente_keur,\n       c.lead_weeks                                        AS delai_semaines,\n       (SELECT jsonb_agg(jsonb_build_object('ligne', l.value -> 'number', 'machine', l.value -> 'machine', 'version', l.value -> 'version', 'quantite', l.value -> 'quantity',\n                 'options', (SELECT jsonb_agg(op.value -> 'code') FROM jsonb_array_elements(l.value -> 'options') op)))\n          FROM jsonb_array_elements(c.content -> 'lines') l) AS lignes,\n       c.amendment_reason                                  AS motif_avenant,\n       c.created_at                                        AS maj_le\nFROM modulus.sold_configurations c\nJOIN modulus.deals d ON d.id = c.deal_id\nJOIN modulus.customers cu ON cu.id = d.customer_id\nWHERE d.kind = 'machines'",
+   "description": "Configurations vendues de Modulus (figées à la commande, avenants compris) : une ligne par configuration et par version, en_vigueur pour la dernière, affaire, cas de vente, client, besoin CAPEX, date de commande, référence de commande du client, projet Keystone, prix de vente (k€), délai, lignes (machine, version, quantité, options), motif d'avenant. Seules les affaires de machines (filtre d.kind = 'machines' : une commande de pièces de rechange n'est pas une configuration vendue, elle est publiée par modulus.pub_commandes_pieces). Jamais un budget ni une marge.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Modulus (PUB_CONFIGURATIONS_VENDUES, testée par definitions.test.ts), recopiée telle quelle ; point 3 de M-4 : filtre des affaires de machines, mêmes colonnes, même ordre. Première définition au dépôt de Matrix (la vue n'y figurait pas encore). Lecteurs : à demander par Modulus (aucun lien dans M-4). À appliquer une fois le schéma modulus migré avec les pièces de rechange (deals.kind) : avant, « Appliquer » échoue sans rien changer."
+  },
+  {
+   "vue": "modulus.pub_commandes_pieces",
+   "demande": "Modulus → Matrix, M-4 du 01/12/2026 (DMO-1 de Vector, réponse D-3 du propriétaire : pièces de rechange), « validé » du propriétaire du 01/12/2026",
+   "mode": "sql",
+   "definition": "SELECT d.ref                               AS affaire_ref,\n       o.letter                                            AS offre,\n       c.ref                                               AS commande_ref,\n       c.customer_order_ref                                AS ref_commande_client,\n       c.chrono_number                                     AS numero_projet,\n       cu.code                                             AS client_code,\n       cu.name                                             AS client,\n       s.code                                              AS site_livraison_code,\n       coalesce(s.name, d.delivery_site)                   AS site_livraison,\n       coalesce(s.country, cu.country)                     AS pays_livraison,\n       s.city                                              AS ville_livraison,\n       c.needed_on                                         AS date_souhaitee,\n       c.ordered_on                                        AS commandee_le,\n       (p.value ->> 'number')::int                         AS ligne,\n       p.value ->> 'article'                               AS article,\n       p.value ->> 'designation'                           AS designation,\n       (p.value ->> 'quantity')::numeric                   AS quantite,\n       p.value ->> 'unit'                                  AS unite,\n       CASE x.state WHEN 'sent' THEN 'demande_creee' WHEN 'refused' THEN 'demande_refusee' ELSE 'commandee' END AS statut,\n       CASE WHEN x.sent_via = 'api' THEN x.result_ref END  AS demande_vector_ref,\n       greatest(c.created_at, x.sent_at)                   AS maj_le\nFROM modulus.sold_configurations c\nJOIN modulus.deals d ON d.id = c.deal_id AND d.kind = 'spare_parts'\nJOIN modulus.offers o ON o.id = c.offer_id\nJOIN modulus.customers cu ON cu.id = d.customer_id\nLEFT JOIN modulus.customer_sites s ON s.id = d.customer_site_id\nLEFT JOIN modulus.outbox x ON x.target = 'vector' AND x.object_ref = c.ref\nCROSS JOIN LATERAL jsonb_array_elements(coalesce(c.content -> 'parts', '[]'::jsonb)) p\nWHERE c.version = 1",
+   "description": "Commandes de pièces de rechange de Modulus : une ligne par article d'une commande (affaire, lettre de l'offre, commande, référence de commande du client, numéro de projet du chrono, client, site, pays et ville de livraison, date souhaitée, date de commande, ligne, article, désignation, quantité, unité, statut de la demande d'expédition envoyée à Vector : commandee | demande_creee | demande_refusee, référence de la demande Vector). Sans prix, coût, marge ni remise. Lecteur : vector_app.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Modulus (PUB_COMMANDES_PIECES, colonnes PUB_COMMANDES_PIECES_COLUMNS, testée par definitions.test.ts), recopiée telle quelle. À appliquer une fois le schéma modulus migré avec les pièces de rechange (deals.kind, sold_configurations.chrono_number, outbox) : avant, « Appliquer » échoue sans rien changer."
+  },
+  {
+   "vue": "keystone.pub_numeros_projets",
+   "demande": "Keystone → Matrix, DK-3 du 01/12/2026 (DK-3 de Vector, réponse D-3 du propriétaire : numéros du chrono réservés sans projet), « validé » du propriétaire du 01/12/2026",
+   "mode": "sql",
+   "definition": "SELECT r.number       AS numero,\n       r.code,\n       r.client_code3,\n       r.client_name  AS client,\n       r.tool         AS outil,\n       r.reference,\n       r.purpose      AS objet,\n       r.reserved_at  AS reserve_le\nFROM keystone.project_number_reservations r",
+   "description": "Numéros du chrono des projets réservés sans projet par un autre outil (POST /api/v1/project-numbers de Keystone) : une ligne par réservation — numéro, code, code client à trois lettres, client, outil, référence de l'outil, objet, date de réservation. Jamais une personne. Un numéro réservé n'est jamais celui d'un projet (pub_projets.numero), ni l'inverse. Lecteurs : vector_app, modulus_app, matrix_app.",
+   "note": "Requête de référence : src/server/publications/definitions.ts de Keystone (pubNumerosProjetsDefinition avec schema = 'keystone.', colonnes PUB_NUMEROS_PROJETS_COLUMNS, testée par definitions.test.ts), recopiée telle quelle. À appliquer une fois la migration 0087 de Keystone (table project_number_reservations) déployée : avant, « Appliquer » échoue sans rien changer."
   }
  ],
  "liens": [
@@ -703,6 +727,34 @@
    "nature": "lecture",
    "demande": "Vector → Matrix, DM-3 du 30/11/2026 (transition des expéditions de Keystone vers Vector, réponse D-3), « validé » du propriétaire du 30/11/2026",
    "motif": "Contrôle de cohérence des coûts d'expédition par Matrix (spec 05 § 1 de Vector)"
+  },
+  {
+   "vue": "modulus.pub_commandes_pieces",
+   "lecteur": "vector_app",
+   "nature": "lecture",
+   "demande": "Modulus → Matrix, M-4 du 01/12/2026 (DMO-1 de Vector, réponse D-3 du propriétaire : pièces de rechange), « validé » du propriétaire du 01/12/2026",
+   "motif": "Vector rapproche ses demandes d'expédition de pièces de rechange des commandes de Modulus et contrôle l'affaire, l'offre et le numéro de projet (DMO-1, réponse D-3) ; rien n'est copié hors du miroir en lecture"
+  },
+  {
+   "vue": "keystone.pub_numeros_projets",
+   "lecteur": "vector_app",
+   "nature": "lecture",
+   "demande": "Keystone → Matrix, DK-3 du 01/12/2026 (DK-3 de Vector, réponse D-3 du propriétaire : numéros du chrono réservés sans projet), « validé » du propriétaire du 01/12/2026",
+   "motif": "Vector contrôle le numéro du chrono porté par une demande d'expédition de pièces de rechange (réponse D-3)"
+  },
+  {
+   "vue": "keystone.pub_numeros_projets",
+   "lecteur": "modulus_app",
+   "nature": "lecture",
+   "demande": "Keystone → Matrix, DK-3 du 01/12/2026 (DK-3 de Vector, réponse D-3 du propriétaire : numéros du chrono réservés sans projet), « validé » du propriétaire du 01/12/2026",
+   "motif": "Modulus rapproche le numéro du chrono de ses commandes de pièces de rechange du numéro réservé dans Keystone (réponse D-3)"
+  },
+  {
+   "vue": "keystone.pub_numeros_projets",
+   "lecteur": "matrix_app",
+   "nature": "lecture",
+   "demande": "Keystone → Matrix, DK-3 du 01/12/2026 (DK-3 de Vector, réponse D-3 du propriétaire : numéros du chrono réservés sans projet), « validé » du propriétaire du 01/12/2026",
+   "motif": "Inventaire des numéros de projet du groupe dans Matrix (numéros réservés sans projet à côté de pub_projets)"
   }
  ]
 }

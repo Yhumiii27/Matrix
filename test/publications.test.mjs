@@ -143,7 +143,7 @@ test('dépôt : liens de DI-M1 (Ingenium) et DM-3 (Clavis), seulement vers des v
   const depot = JSON.parse(await readFile(new URL('../data/publications-depot.json', import.meta.url), 'utf8'));
   const cles = depot.liens.map(l => `${l.vue}|${l.lecteur}|${l.nature}`);
   assert.equal(new Set(cles).size, cles.length, 'un seul lien par vue, lecteur et nature');
-  const ingenium = depot.liens.filter(l => l.lecteur === 'ingenium_app').map(l => l.vue).sort();
+  const ingenium = depot.liens.filter(l => l.lecteur === 'ingenium_app' && !l.demande.includes('DI-M2')).map(l => l.vue).sort();
   assert.deepEqual(ingenium, ['clavis.pub_acces', 'clavis.pub_personnes', 'codex.pub_documents', 'keystone.pub_activites',
     'keystone.pub_affectations', 'keystone.pub_articles', 'keystone.pub_equipes_projets', 'keystone.pub_jalons_projets', 'keystone.pub_nomenclatures',
     'keystone.pub_pack_ingenierie', 'keystone.pub_projets', 'matrix.pub_filiales', 'matrix.pub_sites', 'vigie.pub_demandes_recues',
@@ -222,6 +222,31 @@ test('dépôt : M-4 de Modulus et DK-3 de Keystone (01/12/2026), contrats des re
     ['keystone.pub_numeros_projets', 'modulus_app'], ['keystone.pub_numeros_projets', 'matrix_app']]) assert.ok(lien(vue, lecteur), `${lecteur} → ${vue}`);
   // Aucun lecteur demandé pour pub_configurations_vendues dans M-4.
   assert.ok(!depot.liens.some(l => l.vue === 'modulus.pub_configurations_vendues'));
+});
+
+test('dépôt : DI-M2 d’Ingenium (01/12/2026), vues de reprise temporaires et pub_equipements_projet, liens ingenium_app', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const depot = JSON.parse(await readFile(new URL('../data/publications-depot.json', import.meta.url), 'utf8'));
+  const pub = vue => depot.publications.find(p => p.vue === vue) ?? assert.fail(`${vue} absente du dépôt`);
+  const reprises = ['registre_ingenierie', 'pid', 'articles', 'nomenclatures', 'plans', 'pack', 'interfaces', 'ce'].map(o => `keystone.pub_reprise_${o}`);
+  // PUB_REPRISE_COLUMNS de Keystone (premier SELECT, qui nomme les colonnes des branches UNION ALL) ; vues marquées temporaires.
+  for (const vue of reprises) {
+    assert.deepEqual(colonnesPubliees(pub(vue).definition), ['nature', 'projet_code', 'keystone_id', 'donnees', 'confidentialite'], vue);
+    assert.match(pub(vue).description, /^TEMPORAIRE, retirée à la demande d'Ingenium après l'import/, vue);
+  }
+  assert.doesNotMatch(pub('keystone.pub_reprise_articles').definition, /price|cost|prix/i);
+  // pub_equipements_projet : PUB_EQUIPEMENTS_PROJET_COLUMNS de Keystone, vue durable.
+  assert.deepEqual(colonnesPubliees(pub('keystone.pub_equipements_projet').definition), ['projet_code', 'ref', 'type_machine', 'quantite', 'libelle',
+    'position', 'code_catalogue', 'maj_le', 'version_catalogue', 'besoin_ref', 'confidentialite']);
+  assert.doesNotMatch(pub('keystone.pub_equipements_projet').description, /TEMPORAIRE/);
+  for (const vue of [...reprises, 'keystone.pub_equipements_projet']) {
+    const def = pub(vue).definition;
+    for (const t of def.matchAll(/\b(?:FROM|JOIN)\s+([a-z_]+\.[a-z_]+)/g)) assert.ok(t[1].startsWith('keystone.'), `${vue} : ${t[1]}`);
+    assert.doesNotMatch(def, /\$\{/, vue);
+    // Un seul lecteur : ingenium_app (INGENIUM_PUBLICATION_READERS de Keystone).
+    assert.deepEqual(depot.liens.filter(l => l.vue === vue).map(l => [l.lecteur, l.nature]), [['ingenium_app', 'lecture']], vue);
+  }
+  assert.equal(depot.liens.filter(l => l.demande.includes('DI-M2')).length, 9);
 });
 
 const APP = process.env.MATRIX_TEST_DATABASE_URL, GESTION = process.env.MATRIX_TEST_GESTION_URL, ADMIN = process.env.MATRIX_TEST_ADMIN_URL;

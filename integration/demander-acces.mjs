@@ -18,7 +18,7 @@
 //
 // Variables d'environnement (les mêmes que declarer-schema.mjs) :
 //   MATRIX_URL    adresse de Matrix (https://user:mdp@… derrière une authentification HTTP de l'hébergeur)
-//   MATRIX_TOKEN  jeton partagé avec Matrix, envoyé dans l'en-tête X-Matrix-Token
+//   MATRIX_TOKEN  jeton propre à l'outil (sa paire dans MATRIX_TOKENS de Matrix), en-tête X-Matrix-Token
 //
 // Les deux fonctions ne lèvent jamais d'erreur : elles renvoient { ok: false, erreur } et écrivent un avertissement.
 

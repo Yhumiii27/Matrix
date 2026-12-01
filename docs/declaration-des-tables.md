@@ -70,7 +70,7 @@ void declarerSchema({ app: 'cursus', tables: introspecterSqlite(db.sql) });
 | Variable | Rôle |
 |---|---|
 | `MATRIX_URL` | Adresse de Matrix, par exemple `https://matrix.votre-domaine`. Si Matrix est protégé par l'authentification HTTP de Coolify : `https://identifiant:mot-de-passe@matrix.votre-domaine`. Sans elle, rien n'est envoyé (cas des tests). |
-| `MATRIX_TOKEN` | Jeton partagé avec Matrix (même valeur que `MATRIX_TOKEN` sur le serveur Matrix), envoyé dans l'en-tête `X-Matrix-Token`. |
+| `MATRIX_TOKEN` | Jeton **propre à l'outil** (sa valeur dans `MATRIX_TOKENS` du serveur Matrix : `<outil>=<jeton>`), envoyé dans l'en-tête `X-Matrix-Token`. Il identifie l'outil : il ne déclare que son propre schéma et ne demande des liens que pour lui-même (403 sinon). Pendant la transition, l'ancien jeton commun reste accepté tant que `MATRIX_TOKENS` n'est pas posée sur Matrix. |
 | `MATRIX_DECLARATIONS_DIR` | Facultatif : écrit aussi la déclaration dans ce dossier (volume partagé, poste sans réseau). |
 
 ## Demander l'accès à la vue d'un autre outil (écart E-10)
@@ -84,25 +84,25 @@ const { liens } = await suivreAcces({ app: 'arche' });   // statut décidé, dro
 ```
 
 - La demande arrive dans l'écran « Liens entre outils » de Matrix (filtre « À traiter », compteur du menu), signée « arche (API) », et dans le journal de Matrix. La DSI l'autorise ou la refuse ; le droit est posé tout de suite (rôle `matrix_gestion`) ou au passage suivant d'`appliquer-liens.sh`.
-- Un lien déjà autorisé n'est jamais touché par une demande ; un lien refusé repasse en demande avec le nouveau motif.
+- Un lien déjà autorisé n'est jamais touché par une demande. Un lien **refusé** par la DSI reste refusé : une nouvelle demande de l'outil répond 409 sans rien changer ; seule l'administration de Matrix le remet en demande (écran « Liens entre outils », audit du 01/12/2026).
 - La vue peut ne pas exister encore : la demande est gardée et s'autorise quand la vue est publiée.
-- Le motif est obligatoire (10 caractères au moins). L'outil demandeur ne peut demander que pour lui-même (`<outil>_app`), et jamais ses propres vues.
+- Le motif est obligatoire (10 caractères au moins). L'outil demandeur est celui de son jeton : il ne demande que pour lui-même (`<outil>_app` ; `outil` peut être omis, un autre outil nommé est refusé en 403), et jamais ses propres vues.
 - Pas encore d'e-mail ni de message Teams : canal et destinataires attendent la décision M-14.
 
 ## Côté Matrix
 
 Le serveur de Matrix (`serveur.mjs`, déployé comme les autres outils, voir le README) reçoit les déclarations :
 
-- `POST /api/declarations` : reçoit une déclaration (jeton dans `X-Matrix-Token` ou `Authorization: Bearer`), l'enregistre dans `/data/declarations/<outil>.json` et relance la comparaison. Sans `MATRIX_TOKEN` sur le serveur, la route répond 503.
-- `POST /api/demandes` : demande d'accès d'un outil (jeton ; corps `{ outil, vue, motif, nature }`, `nature` : `lecture` ou `execution`). Réponse 201 (demande enregistrée) ou 200 (lien déjà autorisé, rien changé). 409 sans serveur commun.
-- `GET /api/demandes?outil=<outil>` : les liens de l'outil (vue, statut, nature, motif, dates, vue existante, droit de lecture posé).
+- `POST /api/declarations` : reçoit une déclaration (jeton dans `X-Matrix-Token` ou `Authorization: Bearer`), l'enregistre dans `/data/declarations/<outil>.json` et relance la comparaison. L'outil déclaré (`app`) doit être celui du jeton (403 sinon). Sans jeton sur le serveur (`MATRIX_TOKENS`, ou l'ancien `MATRIX_TOKEN`), la route répond 503.
+- `POST /api/demandes` : demande d'accès d'un outil (jeton ; corps `{ outil, vue, motif, nature }`, `nature` : `lecture` ou `execution`). Réponse 201 (demande enregistrée), 200 (lien déjà autorisé, rien changé), 409 (lien refusé par la DSI, ou pas de serveur commun), 403 (autre outil que celui du jeton).
+- `GET /api/demandes?outil=<outil>` : les liens de l'outil du jeton (`outil` facultatif ; un autre outil : 403) (vue, statut, nature, motif, dates, vue existante, droit de lecture posé).
 - `GET /api/declarations` : liste les dernières déclarations reçues (date, version, empreinte, nombre de tables).
 - `GET /api/catalogue` : le catalogue à jour.
 
 En local :
 
 ```bash
-MATRIX_TOKEN=… npm start                 # http://localhost:3700
+MATRIX_TOKENS=vigie=…,arche=… npm start                 # http://localhost:3700
 node outils/collecteur.mjs ..            # relire les schémas dans les dépôts voisins
 ```
 

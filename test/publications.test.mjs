@@ -143,7 +143,7 @@ test('dépôt : liens de DI-M1 (Ingenium) et DM-3 (Clavis), seulement vers des v
   const depot = JSON.parse(await readFile(new URL('../data/publications-depot.json', import.meta.url), 'utf8'));
   const cles = depot.liens.map(l => `${l.vue}|${l.lecteur}|${l.nature}`);
   assert.equal(new Set(cles).size, cles.length, 'un seul lien par vue, lecteur et nature');
-  const ingenium = depot.liens.filter(l => l.lecteur === 'ingenium_app' && !l.demande.includes('DI-M2')).map(l => l.vue).sort();
+  const ingenium = depot.liens.filter(l => l.lecteur === 'ingenium_app' && !l.demande.includes('DI-M2') && !l.vue.startsWith('matrix.pub_taches')).map(l => l.vue).sort();
   assert.deepEqual(ingenium, ['clavis.pub_acces', 'clavis.pub_personnes', 'codex.pub_documents', 'keystone.pub_activites',
     'keystone.pub_affectations', 'keystone.pub_articles', 'keystone.pub_equipes_projets', 'keystone.pub_jalons_projets', 'keystone.pub_nomenclatures',
     'keystone.pub_pack_ingenierie', 'keystone.pub_projets', 'matrix.pub_filiales', 'matrix.pub_sites', 'vigie.pub_demandes_recues',

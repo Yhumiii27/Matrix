@@ -36,7 +36,8 @@
 //   PORT               port d'écoute (défaut 3700, port de Matrix au registre de Norma ; 3000 dans l'image Docker)
 //   MATRIX_DATA_DIR    dossier des données vivantes : catalogue, historique, déclarations (défaut ./data ;
 //                      /data dans l'image Docker, à monter sur un volume persistant)
-//   MATRIX_TOKEN       jeton partagé avec les outils ; sans lui, les déclarations sont refusées (503)
+//   MATRIX_TOKENS      un jeton par outil (outil=jeton,…) ; l'outil n'agit que pour lui-même ; sans jeton, déclarations
+//                      et demandes refusées (503). MATRIX_TOKEN : ancien jeton unique, accepté tant que MATRIX_TOKENS est vide
 //   MATRIX_SOURCES_DIR dossier contenant les dépôts keystone/, codex/, cursus/, vigie/, arche/, crucible/ (facultatif)
 //   MATRIX_MOT_DE_PASSE mot de passe d'accès à Matrix (identifiant libre) : page /connexion et cookie de session pour le
 //                      navigateur, en-tête Authorization: Basic pour les scripts (outils/acces.mjs). Sans lui, la
@@ -64,7 +65,6 @@ import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { timingSafeEqual } from 'node:crypto';
 import { collect, sensiblesDuServeur } from './outils/collecteur.mjs';
 import { construirePage, RACINE } from './outils/page.mjs';
 import { chargerEdition, documenter, decider, enregistrerReferentiel, preparerReferentiel, appliquerReferentiel, referentielsSaisis, adopterReferentiels, remplacerEdition } from './outils/edition.mjs';
@@ -75,6 +75,7 @@ import { lireJournal, lireRex, lireCorrespondances, deciderCorrespondance } from
 import { fiches as fichesCatalogue, csvTables, csvColonnes, dictionnaireHtml, diagrammeMermaid } from './outils/export.mjs';
 import { chercher } from './outils/recherche.mjs';
 import { client, lireServeur, declarations, validerLien, ecrireLien, suivreMigrations, validerDemande, demanderLien, liensDuLecteur } from './outils/sonde.mjs';
+import { identifierOutil, jetonRecu, jetonsActifs, outilAutorise } from './outils/jetons.mjs';
 import { calculerSante } from './outils/sante.mjs';
 import { chargerRegles, suivreIncidents } from './outils/qualite.mjs';
 import { saisiesDisponibles, lireGlossaire, enregistrerTerme, lireReglesPg, reglesActives, reprendreRegles, enregistrerRegle } from './outils/saisies-pg.mjs';
@@ -95,7 +96,8 @@ const PORT = CONFIG.port;
 const DATA = CONFIG.dataDir;
 const DECL = join(DATA, 'declarations');
 const SOURCES = CONFIG.sourcesDir;
-const TOKEN = CONFIG.token;
+const JETONS = { jetons: CONFIG.jetons, token: CONFIG.token };
+const TOKEN = jetonsActifs(JETONS);
 const MOT_DE_PASSE = CONFIG.motDePasse;
 // Connexion nominative par Microsoft Entra ID (M-06, E-02) ; le mot de passe reste pour les scripts (en-tête Basic) et,
 // tant qu'Entra ID n'est pas configuré, pour la page de connexion.
@@ -428,11 +430,8 @@ const lireSante = () => existsSync(join(DATA, 'sante.json')) ? lireJson(join(DAT
 
 // ── Déclarations ─────────────────────────────────────────────────────────
 
-function jetonValide(req) {
-  const recu = String(req.headers['x-matrix-token'] ?? String(req.headers.authorization ?? '').replace(/^Bearer /, ''));
-  const a = Buffer.from(recu), b = Buffer.from(TOKEN);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
+/** Outil appelant d'après son jeton (outils/jetons.mjs) : { outil } (null avec l'ancien jeton unique), sinon null. */
+const appelant = req => identifierOutil(jetonRecu(req.headers), JETONS);
 
 function valider(doc) {
   if (doc?.schema !== 'matrix.schema/1') return 'schema doit valoir matrix.schema/1';
@@ -805,7 +804,7 @@ createServer(function traiter(req, res) {
     }
     if (req.method === 'GET' && url.pathname === '/api/sante') {
       const c = lireJson(join(DATA, 'catalogue.json'));
-      return json(res, 200, { ok: true, tables: c.apps.reduce((n, a) => n + a.tables.length, 0), collecteLe: c.generatedAt, declarations: TOKEN ? 'actives' : 'désactivées (MATRIX_TOKEN absent)',
+      return json(res, 200, { ok: true, tables: c.apps.reduce((n, a) => n + a.tables.length, 0), collecteLe: c.generatedAt, declarations: CONFIG.jetons.size ? `actives (jetons par outil : ${CONFIG.jetons.size})` : TOKEN ? 'actives (ancien jeton unique MATRIX_TOKEN)' : 'désactivées (MATRIX_TOKENS absent)',
         sonde: DB_URL ? { derniere: sonde.derniere, erreur: sonde.erreur, etat: sonde.etat } : 'désactivée (MATRIX_DATABASE_URL absent)',
         glossaire: DB_URL ? (saisies.actif ? 'serveur commun (matrix.glossaire, matrix.regles_qualite)' : `indisponible${saisies.erreur ? ` (${saisies.erreur})` : ''}`) : 'indisponible (MATRIX_DATABASE_URL absent)',
         historique: DB_URL ? (historique.actif ? 'serveur commun (matrix.historique_schemas)' : `historique.json${historique.erreur ? ` (${historique.erreur})` : ''}`) : 'historique.json',
@@ -822,13 +821,16 @@ createServer(function traiter(req, res) {
         return { app: a, origine: d.origine ?? 'outil', declareLe: d.declareLe, version: d.version, empreinte: d.empreinte, tables: d.tables.length };
       })));
     }
-    // Demandes d'accès des outils (E-10), avec le jeton MATRIX_TOKEN : POST pour demander, GET pour suivre ses demandes.
+    // Demandes d'accès des outils (E-10), avec le jeton de l'outil (MATRIX_TOKENS) : POST pour demander, GET pour suivre ses demandes.
     if (url.pathname === '/api/demandes') {
-      if (!TOKEN) return json(res, 503, { erreur: 'MATRIX_TOKEN n’est pas défini sur le serveur Matrix : les demandes des outils sont désactivées.' });
-      if (!jetonValide(req)) return json(res, 401, { erreur: 'jeton manquant ou invalide' });
-      if (!DB_URL) return json(res, 409, { erreur: 'MATRIX_DATABASE_URL n’est pas défini : le registre des liens est sur le serveur commun.' });
+      if (!TOKEN) return json(res, 503, { erreur: 'MATRIX_TOKENS n’est pas défini sur le serveur Matrix : les demandes des outils sont désactivées.' });
+      const qui = appelant(req);
+      if (!qui) return json(res, 401, { erreur: 'jeton manquant ou invalide' });
+      const sansServeur = () => json(res, 409, { erreur: 'MATRIX_DATABASE_URL n’est pas défini : le registre des liens est sur le serveur commun.' });
       if (req.method === 'GET') {
-        const outil = url.searchParams.get('outil') ?? '';
+        let outil;
+        try { outil = outilAutorise(qui, url.searchParams.get('outil')); } catch (e) { return json(res, e.code ?? 422, { erreur: e.message }); }
+        if (!DB_URL) return sansServeur();
         if (!APPS.includes(outil)) return json(res, 422, { erreur: `outil inconnu : « ${outil} »` });
         avecServeur(db => liensDuLecteur(db, `${outil}_app`)).then(l => json(res, 200, { outil, liens: l }), e => json(res, 502, { erreur: e.message }));
         return;
@@ -837,10 +839,12 @@ createServer(function traiter(req, res) {
       if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { erreur: 'contenu JSON attendu' });
       return lireCorps(req, res, async corps => {
         let lien;
-        try { lien = validerDemande(corps ?? {}); } catch (e) { return json(res, 422, { erreur: e.message }); }
+        try { lien = validerDemande({ ...(corps ?? {}), outil: outilAutorise(qui, corps?.outil) }); } catch (e) { return json(res, e.code ?? 422, { erreur: e.message }); }
+        if (!DB_URL) return sansServeur();
         try {
           const outil = lien.lecteur.replace(/_app$/, '');
           const r = await avecServeur(db => demanderLien(db, lien, `${outil} (API)`));
+          if (r.refuse) return json(res, 409, { demande: r, erreur: 'lien refusé par la DSI : seule l’administration de Matrix peut le remettre en demande (« Liens entre outils »)' });
           if (!r.inchange) {
             console.log(`[${new Date().toISOString()}] demande d'accès de ${outil} : ${lien.vue} (${lien.nature})`);
             if (edition.actif) await avecServeur(db => journaliserPg(db, { qui: `${outil} (API)`, action: 'Demande d’accès reçue', objet: `${lien.lecteur} → ${lien.vue}`, detail: lien.motif })).catch(() => {});
@@ -851,8 +855,9 @@ createServer(function traiter(req, res) {
       });
     }
     if (req.method === 'POST' && url.pathname === '/api/declarations') {
-      if (!TOKEN) return json(res, 503, { erreur: 'MATRIX_TOKEN n’est pas défini sur le serveur Matrix : les déclarations sont désactivées.' });
-      if (!jetonValide(req)) return json(res, 401, { erreur: 'jeton manquant ou invalide' });
+      if (!TOKEN) return json(res, 503, { erreur: 'MATRIX_TOKENS n’est pas défini sur le serveur Matrix : les déclarations sont désactivées.' });
+      const qui = appelant(req);
+      if (!qui) return json(res, 401, { erreur: 'jeton manquant ou invalide' });
       let taille = 0; const morceaux = [];
       req.on('data', m => { taille += m.length; if (taille > MAX_OCTETS) { json(res, 413, { erreur: 'déclaration trop volumineuse' }); req.destroy(); } else morceaux.push(m); });
       req.on('end', () => {
@@ -861,6 +866,7 @@ createServer(function traiter(req, res) {
         try { doc = JSON.parse(Buffer.concat(morceaux).toString('utf8')); } catch { return json(res, 400, { erreur: 'JSON invalide' }); }
         const erreur = valider(doc);
         if (erreur) return json(res, 422, { erreur });
+        try { outilAutorise(qui, doc.app); } catch (e) { return json(res, 403, { erreur: e.message }); }
         try { json(res, 200, recevoir(doc)); } catch (e) { console.error(e); json(res, 500, { erreur: 'échec de l’enregistrement de la déclaration' }); }
       });
       return;
@@ -876,7 +882,7 @@ createServer(function traiter(req, res) {
   console.log(`Matrix écoute sur le port ${PORT} · ${n} tables · données dans ${DATA}${events.length ? ` · ${events.length} changement(s) depuis la dernière collecte` : ''}`);
   if (ENTRA.active) console.log(`Connexion par Microsoft Entra ID (émetteur ${ENTRA.issuer}, rôles ${ENTRA.roleAdmin} et ${ENTRA.roleLecture}).`);
   if (ALERTES.active) console.log(`Alertes par e-mail actives : ${ALERTES.destinataires.length} destinataire(s), envoi depuis ${ALERTES.expediteur}.`);
-  if (!TOKEN) console.warn('MATRIX_TOKEN absent : les outils ne peuvent pas déclarer leurs tables.');
+  if (!TOKEN) console.warn('MATRIX_TOKENS absent : les outils ne peuvent ni déclarer leurs tables ni demander de lien.');
   if (DB_URL) {
     setTimeout(() => synchroniser('démarrage'), 1000).unref();
     if (SYNCHRO_MINUTES) setInterval(() => synchroniser('planifiée'), SYNCHRO_MINUTES * 60000).unref();

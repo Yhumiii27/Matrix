@@ -315,9 +315,9 @@ export function validerDemande({ outil, vue, motif, nature } = {}) {
 
 /**
  * Demande d'accès envoyée par un outil avec son jeton (écart E-10). Elle n'est qu'une demande : la décision reste à la
- * DSI dans « Liens entre outils ». Un lien déjà autorisé n'est jamais rétrogradé ; un lien refusé repasse en demande
- * avec le nouveau motif (la DSI tranche à nouveau) ; une demande en attente reçoit le nouveau motif. Renvoie la ligne
- * du registre et `inchange` quand le lien était déjà autorisé.
+ * DSI dans « Liens entre outils ». Un lien déjà autorisé n'est jamais rétrogradé ; un lien refusé reste refusé (seule
+ * l'administration de Matrix le remet en demande, audit du 01/12/2026) ; une demande en attente reçoit le nouveau motif.
+ * Renvoie la ligne du registre, avec `inchange` quand le lien était déjà autorisé et `refuse` quand il est refusé.
  */
 export async function demanderLien(db, lien, par) {
   const { rows: [r] } = await db.query(
@@ -325,14 +325,14 @@ export async function demanderLien(db, lien, par) {
      VALUES ($1, $2, 'demande', 'matrix', $3, $4, now(), $5)
      ON CONFLICT (vue, lecteur) DO UPDATE SET statut = 'demande', motif = EXCLUDED.motif, nature = EXCLUDED.nature,
        demande_par = EXCLUDED.demande_par, demande_le = EXCLUDED.demande_le, decide_par = NULL, decide_le = NULL
-       WHERE l.statut <> 'autorise'
+       WHERE l.statut = 'demande'
      RETURNING vue, lecteur, statut, nature, motif, demande_par, demande_le, decide_par, decide_le`,
     [lien.vue, lien.lecteur, lien.motif, par, lien.nature ?? 'lecture']);
   if (r) return { ...r, inchange: false };
   const { rows: [actuel] } = await db.query(
     'SELECT vue, lecteur, statut, nature, motif, demande_par, demande_le, decide_par, decide_le FROM matrix.liens WHERE vue = $1 AND lecteur = $2',
     [lien.vue, lien.lecteur]);
-  return { ...actuel, inchange: true };
+  return actuel.statut === 'refuse' ? { ...actuel, inchange: true, refuse: true } : { ...actuel, inchange: true };
 }
 
 /** Liens d'un lecteur (demandes, autorisations, refus), avec le droit réellement posé pour une vue (E-10). */

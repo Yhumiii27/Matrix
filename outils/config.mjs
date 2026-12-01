@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { lireMotDePasse } from './acces.mjs';
 import { lireConfigEntra } from './entra.mjs';
 import { lireConfigAlertes } from './alertes.mjs';
+import { lireJetons } from './jetons.mjs';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -32,7 +33,8 @@ export const VARIABLES = [
   { nom: 'MATRIX_DATA_DIR', type: 'dossier', defaut: null, aide: 'données vivantes (défaut ./data)' },
   { nom: 'MATRIX_DECLARATIONS_DIR', type: 'dossier', defaut: null, aide: 'déclarations lues par le collecteur en ligne de commande (défaut ./declarations)' },
   { nom: 'MATRIX_SOURCES_DIR', type: 'dossier', existe: true, defaut: null, aide: 'dossier des dépôts des outils (facultatif, doit exister)' },
-  { nom: 'MATRIX_TOKEN', type: 'texte', defaut: '', aide: 'jeton partagé avec les outils (déclarations, demandes d’accès)' },
+  { nom: 'MATRIX_TOKEN', type: 'texte', defaut: '', aide: 'ancien jeton unique partagé avec les outils ; ignoré dès que MATRIX_TOKENS est posée' },
+  { nom: 'MATRIX_TOKENS', type: 'texte', defaut: '', aide: 'un jeton par outil : keystone=…,codex=… (32 caractères au moins ; l’outil n’agit que pour lui-même)' },
   { nom: 'MATRIX_MOT_DE_PASSE', type: 'texte', defaut: '', aide: 'mot de passe d’accès (page /connexion, en-tête Basic)' },
   { nom: 'MATRIX_DATABASE_URL', type: 'postgres', defaut: '', aide: 'serveur commun, rôle matrix_app' },
   { nom: 'MATRIX_GESTION_DATABASE_URL', type: 'postgres', defaut: '', aide: 'serveur commun, rôle matrix_gestion (M-18)' },
@@ -117,6 +119,11 @@ export function lireConfiguration(env) {
     if (alertes.erreurs.length) avertissements.push(`Alertes par e-mail non activées, configuration incomplète : ${alertes.erreurs.join(' ; ')}.`);
   }
 
+  const { jetons, erreurs: erreursJetons } = lireJetons(valeurs.MATRIX_TOKENS);
+  erreurs.push(...erreursJetons);
+  if (jetons.size && valeurs.MATRIX_TOKEN) avertissements.push('MATRIX_TOKEN est ignoré : MATRIX_TOKENS est posée (un jeton par outil). Retirez MATRIX_TOKEN.');
+  else if (!jetons.size && valeurs.MATRIX_TOKEN) avertissements.push('MATRIX_TOKEN : jeton unique partagé par tous les outils, l’appelant n’est pas identifié (un outil peut agir au nom d’un autre). Posez MATRIX_TOKENS (un jeton par outil).');
+
   const accesClavis = valeurs.MATRIX_ACCES_CLAVIS === 'on';
   if (accesClavis && !valeurs.MATRIX_DATABASE_URL) erreurs.push('MATRIX_ACCES_CLAVIS=on : MATRIX_DATABASE_URL est nécessaire (clavis.pub_acces est sur le serveur commun)');
   if (accesClavis && !erreurs.length && !entra.active) erreurs.push('MATRIX_ACCES_CLAVIS=on : la connexion par Clavis (variables MATRIX_ENTRA_* et MATRIX_SESSION_SECRET) doit être complète');
@@ -128,7 +135,8 @@ export function lireConfiguration(env) {
     dataDir: valeurs.MATRIX_DATA_DIR ?? join(RACINE, 'data'),
     declarationsDir: valeurs.MATRIX_DECLARATIONS_DIR ?? join(RACINE, 'declarations'),
     sourcesDir: valeurs.MATRIX_SOURCES_DIR,
-    token: valeurs.MATRIX_TOKEN,
+    token: jetons.size ? '' : valeurs.MATRIX_TOKEN,
+    jetons,
     motDePasse: mdp,
     dbUrl: valeurs.MATRIX_DATABASE_URL,
     gestionUrl: valeurs.MATRIX_GESTION_DATABASE_URL,

@@ -3,7 +3,7 @@
 #
 # Prérequis : un serveur joignable par PGHOST / PGPORT (image infra/postgres, ou cluster local), le superutilisateur
 # postgres (POSTGRES_PASSWORD) et les mots de passe des rôles, comme dans infra/postgres/.env.example. Aucun outil n'y
-# est migré : on éprouve le socle, les fichiers de Matrix (10, 12, 13, 96), la reprise d'une vue pub_ d'essai (14), l'application du registre des liens
+# est migré : on éprouve le socle, les fichiers de Matrix (10, 12, 13, 96, 97), la reprise d'une vue pub_ d'essai (14), l'application du registre des liens
 # (appliquer-liens.sh, donc 90-droits.sql) et verifier-droits.sql. À ne jamais lancer sur le serveur en service.
 #
 #   PGHOST=127.0.0.1 PGPORT=5432 POSTGRES_PASSWORD=… MATRIX_APP_PASSWORD=… … bash scripts/ci-socle.sh
@@ -57,6 +57,13 @@ echo "  vue reprise par matrix_gestion, inscrite au registre, colonne ajoutée, 
 
 etape "REX unifié (96) en matrix_app ; 95 attend les pub_journal des outils, absents ici"
 matrix -1 -f partage/96-matrix-rex-unifie.sql > /dev/null
+
+etape "Tâches de la suite (97, M-34) en matrix_app, deux fois ; puis 90-droits.sql : aucune vue pub_ de matrix ne dépend d'un autre schéma"
+matrix -1 -f partage/97-matrix-taches.sql > /dev/null
+matrix -1 -f partage/97-matrix-taches.sql > /dev/null   # rejouable
+[ "$(matrix -Atc 'SELECT count(*) FROM matrix.pub_taches_sources')" = 10 ] || { echo "matrix.pub_taches_sources : dix outils attendus" >&2; exit 1; }
+PGPASSWORD="${POSTGRES_PASSWORD:-}" ATRIUM_LIENS_ETAT="$etat" ATRIUM_LIENS_FORCER=1 sh partage/appliquer-liens.sh > /dev/null
+echo "  tables matrix.taches_reunies et taches_sources, vues lues par 90-droits.sql sans écart"
 
 etape "droits.verifier() : aucune erreur"
 erreurs=$(admin -d atrium -Atc "SELECT count(*) FROM droits.verifier() WHERE gravite = 'erreur'")

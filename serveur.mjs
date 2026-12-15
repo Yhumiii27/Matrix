@@ -15,7 +15,7 @@
 //   GET  /api/etat              état de santé des tables et des liens (dernière lecture du serveur commun)
 //   GET  /api/liens             registre des liens entre outils, état de chaque lien, journal des décisions
 //   POST /api/liens             décision sur un lien  { vue, lecteur, statut: autorise|refuse|demande, motif }
-//   POST /api/synchro           relire le serveur commun maintenant
+//   POST /api/synchro           relire le serveur commun et recopier les tâches de la suite maintenant
 //   GET  /api/journal           journal unifié des outils (matrix.journal_unifie, D18) : outil, projet, recherche,
 //                               depuis, jusqu (AAAA-MM-JJ), apres_quand + apres_ref (page suivante), limite
 //   GET  /api/rex               retours d'expérience réunis (matrix.rex_unifie, D22) : outil, code, categorie, recherche
@@ -60,6 +60,8 @@
 //                      edition.json.
 //   MATRIX_SYNCHRO_MINUTES intervalle entre deux lectures du serveur commun (défaut 60 ; 0 : au démarrage et à la
 //                      demande seulement).
+//   MATRIX_TACHES_MINUTES intervalle entre deux recopies des <outil>.pub_taches dans matrix.taches_reunies, lue par
+//                      matrix.pub_taches (contrat taches-v1, partage/97 ; défaut 5 ; 0 : au démarrage et à la demande).
 
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, unlinkSync } from 'node:fs';
@@ -88,6 +90,7 @@ import { themeDeRequete, avecTheme } from './outils/theme.mjs';
 import { langueDeRequete, avecLangue } from './outils/i18n.mjs';
 import { listerPublications, lirePublication, enregistrerPublication, appliquerPublication, retirerPublication, appliquerLien, etatDepot } from './outils/publications.mjs';
 import { AUTRES_OUTILS } from './outils/registre.mjs';
+import { recopierTaches } from './outils/taches.mjs';
 
 // Toutes les variables d'environnement sont lues et contrôlées par outils/config.mjs (Norma § 9) : une variable invalide
 // arrête Matrix ici, avant l'écoute, une ligne par erreur.
@@ -140,6 +143,7 @@ const PRODUCTION = CONFIG.production;
 const DB_URL = CONFIG.dbUrl;
 const GESTION_URL = CONFIG.gestionUrl;
 const SYNCHRO_MINUTES = CONFIG.synchroMinutes;
+const TACHES_MINUTES = CONFIG.tachesMinutes;
 // Outils qui déclarent leurs tables ou dont Matrix documente les tables : registre de Norma, sauf Matrix.
 const APPS = AUTRES_OUTILS;
 const MAX_OCTETS = 10 * 1024 * 1024;
@@ -410,6 +414,28 @@ async function synchroniser(declencheur) {
     await db.end().catch(() => {});
   }
   return sonde;
+}
+
+// ── Tâches et approbations de la suite (contrat taches-v1, M-34) ───────────
+// Recopie des <outil>.pub_taches dans matrix.taches_reunies (outils/taches.mjs), lue par matrix.pub_taches : toutes les
+// MATRIX_TACHES_MINUTES, au démarrage et avec POST /api/synchro. Une recopie à la fois.
+let taches = { actif: Boolean(DB_URL), intervalleMinutes: TACHES_MINUTES, enCours: false, derniere: null, erreur: null, sources: null };
+async function recopier(declencheur) {
+  if (!DB_URL || taches.enCours) return taches;
+  taches = { ...taches, enCours: true };
+  try {
+    const r = await avecServeur(db => recopierTaches(db));
+    const ecarts = r.sources.filter(x => x.etat !== 'ok');
+    taches = { ...taches, derniere: r.le, erreur: null, declencheur, lignes: r.lignes,
+      sources: Object.fromEntries(r.sources.map(x => [x.outil, x.etat])) };
+    console.log(`[${r.le}] tâches (${declencheur}) : ${r.lignes} ligne(s), ${r.ok} source(s) sur ${r.sources.length}${ecarts.length ? ` · ${ecarts.map(x => `${x.outil} ${x.etat}`).join(', ')}` : ''}`);
+  } catch (e) {
+    taches = { ...taches, erreur: e.message, erreurLe: new Date().toISOString() };
+    console.error(`recopie des tâches : ${e.message}`);
+  } finally {
+    taches = { ...taches, enCours: false };
+  }
+  return taches;
 }
 
 async function deciderLien(corps, auteur) {
@@ -772,7 +798,8 @@ createServer(function traiter(req, res) {
           if (url.pathname === '/api/synchro') {
             if (!DB_URL) return json(res, 409, { erreur: 'MATRIX_DATABASE_URL n’est pas défini : pas de serveur commun à lire.' });
             const r = await synchroniser(`demandée par ${auteur}`);
-            return json(res, r.erreur ? 502 : 200, { sonde: r, sante: lireSante() });
+            const t = await recopier(`demandée par ${auteur}`);
+            return json(res, r.erreur ? 502 : 200, { sonde: r, taches: t, sante: lireSante() });
           }
           if (url.pathname === '/api/correspondances') {
             if (!DB_URL) return json(res, 409, { erreur: 'MATRIX_DATABASE_URL n’est pas défini : les correspondances sont sur le serveur commun.' });
@@ -806,6 +833,7 @@ createServer(function traiter(req, res) {
       const c = lireJson(join(DATA, 'catalogue.json'));
       return json(res, 200, { ok: true, tables: c.apps.reduce((n, a) => n + a.tables.length, 0), collecteLe: c.generatedAt, declarations: CONFIG.jetons.size ? `actives (jetons par outil : ${CONFIG.jetons.size})` : TOKEN ? 'actives (ancien jeton unique MATRIX_TOKEN)' : 'désactivées (MATRIX_TOKENS absent)',
         sonde: DB_URL ? { derniere: sonde.derniere, erreur: sonde.erreur, etat: sonde.etat } : 'désactivée (MATRIX_DATABASE_URL absent)',
+        taches: DB_URL ? { derniere: taches.derniere, erreur: taches.erreur, lignes: taches.lignes ?? null, sources: taches.sources } : 'désactivées (MATRIX_DATABASE_URL absent)',
         glossaire: DB_URL ? (saisies.actif ? 'serveur commun (matrix.glossaire, matrix.regles_qualite)' : `indisponible${saisies.erreur ? ` (${saisies.erreur})` : ''}`) : 'indisponible (MATRIX_DATABASE_URL absent)',
         historique: DB_URL ? (historique.actif ? 'serveur commun (matrix.historique_schemas)' : `historique.json${historique.erreur ? ` (${historique.erreur})` : ''}`) : 'historique.json',
         saisies: edition.actif ? 'serveur commun (matrix.documentation, decisions_doublons, journal)' : `edition.json${edition.erreur ? ` (${edition.erreur})` : ''}`,
@@ -886,5 +914,7 @@ createServer(function traiter(req, res) {
   if (DB_URL) {
     setTimeout(() => synchroniser('démarrage'), 1000).unref();
     if (SYNCHRO_MINUTES) setInterval(() => synchroniser('planifiée'), SYNCHRO_MINUTES * 60000).unref();
+    setTimeout(() => recopier('démarrage'), 2000).unref();
+    if (TACHES_MINUTES) setInterval(() => recopier('planifiée'), TACHES_MINUTES * 60000).unref();
   } else console.warn('MATRIX_DATABASE_URL absent : la sonde du serveur commun est désactivée.');
 });

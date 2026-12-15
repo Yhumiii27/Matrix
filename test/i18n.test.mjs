@@ -51,7 +51,7 @@ test('toute chaîne source de la page a sa traduction française', () => {
   const memes = new Set(['Administration', 'Publications', 'Publication', 'Description', 'Note', 'Menu', 'Catalogue', 'Applications', 'Application',
     'Tables', 'tables', 'Table', 'Tables (CSV)', 'tables {tables}', 'Mode', 'Nature', 'Options', 'option {id} ({label})', 'Service', 'Sites', 'Site',
     'Sites (D14)', 'Code', 'Latitude', 'Longitude', 'Zones', 'Zone', 'Page {n}', 'Type', 'Info', 'Migrations', 'migration(s)', 'absent', 'convention',
-    'Action', 'Impact', 'Documents (D10)', 'Version', 'port {port}']);
+    'Action', 'Impact', 'Documents (D10)', 'Version', 'port {port}', 'Long']);
   assert.deepEqual(Object.entries(FR).filter(([en, fr]) => en === fr && !memes.has(en)).map(([en]) => en), []);
   // Chaque entrée du dictionnaire sert dans la page (pas de traduction orpheline).
   assert.deepEqual(Object.keys(FR).filter(en => !chaines.has(en)), []);

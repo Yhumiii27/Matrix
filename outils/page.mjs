@@ -75,7 +75,9 @@ export function construirePage({ forme = 'fragment', dataDir, serveurCommun = fa
   const recherche = readFileSync(join(RACINE, 'outils/recherche.mjs'), 'utf8').replace(/^export /gm, '');
   // Règles de Mes tâches / Mes approbations (Norma 2.4) : outils/taches-regles.mjs recopié de même.
   const reglesTaches = readFileSync(join(RACINE, 'outils/taches-regles.mjs'), 'utf8').replace(/^export /gm, '');
-  const source = readFileSync(join(RACINE, 'maquette/source.html'), 'utf8').replace('/*DONNEES*/', () => json).replace('/*RECHERCHE*/', () => recherche).replace('/*TACHES*/', () => reglesTaches)
+  // Comportement de la barre latérale (Norma 3.3, COQUE.md § 2 ter) : outils/nav-mode.mjs recopié de même.
+  const reglesNav = readFileSync(join(RACINE, 'outils/nav-mode.mjs'), 'utf8').replace(/^export /gm, '');
+  const source = readFileSync(join(RACINE, 'maquette/source.html'), 'utf8').replace('/*DONNEES*/', () => json).replace('/*RECHERCHE*/', () => recherche).replace('/*TACHES*/', () => reglesTaches).replace('/*NAV*/', () => reglesNav)
     .replace('/*ICONES*/', () => JSON.stringify(tracesIcones()))
     .replace('/*I18N*/', () => JSON.stringify(FR).replace(/</g, '\\u003c'))
     .replace('<!--FAVICON-->', () => FAVICON).replace('<!--LOGO-MARQUE-->', () => logo('marque')).replace('<!--LOGO-BARRE-->', () => logo('barre'));

@@ -249,6 +249,20 @@ textarea.input { resize: vertical; min-height: 70px; font-family: inherit; }
 .toasts { position: fixed; right: max(22px, env(safe-area-inset-right, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); z-index: 70; max-width: 420px; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: var(--color-surface); box-shadow: var(--shadow-md); border-radius: var(--radius-md); padding: 10px 14px; font-size: var(--text-ui); }
 
+/* Barre latérale en verre (Norma 3.3, COQUE.md § 2 ter ; panneau, rail et survol dans coque.css) : menu du bouton épingle,
+   même aspect que Popover / MenuHeader / MenuItem de la charte ; dans le rail, le bloc « Applications reliées » se masque. */
+.coque-pin-anchor { position: relative; }
+.coque-pin-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 45; width: min(216px, 80vw); display: flex; flex-direction: column; padding: 6px; border-radius: var(--radius-md); background: var(--color-surface); text-align: left; }
+.coque-pin-menu[hidden] { display: none; }
+.coque-pin-head { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-neutral-500); padding: 4px 8px 6px; }
+.coque-pin-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.coque-pin-item[aria-pressed="true"] { background: var(--color-accent-900); }
+.coque-pin-item:hover { background: var(--color-neutral-900); }
+.coque-pin-item:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (min-width: 1025px) {
+  .coque-side.is-narrow .coque-side-foot .overline, .coque-side.is-narrow #linked { display: none; }
+}
+
 /* Un seul point de rupture (COQUE.md § 1) : ≤ 1024 px, barre supérieure et tiroir (coque.css), page qui défile. */
 @media (min-width: 1025px) {
   .coque-side-close.btn { display: none; }
@@ -274,12 +288,26 @@ textarea.input { resize: vertical; min-height: 70px; font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
-<div class="coque">
+<div class="coque is-rail" id="coque">
   <a class="coque-skip" href="#contenu" data-i18n>Skip to main content</a>
-  <aside class="coque-side" id="coque-side" aria-label="Main menu" data-i18n-attrs="aria-label">
+  <aside class="coque-side is-narrow" id="coque-side" aria-label="Main menu" data-i18n-attrs="aria-label">
     <div class="coque-brand">
       <span class="coque-logo coque-logo-mark"><!--LOGO-MARQUE--></span>
       <span class="coque-wordmark">Matrix</span>
+      <!-- Réglage du comportement de la barre (Norma 3.3, COQUE.md § 2 ter) : bouton épingle et son menu, cookie atrium-nav. -->
+      <div class="coque-pin-anchor" id="nav-pin-ancre">
+        <button type="button" class="btn btn-ghost btn-icon coque-pin" id="nav-pin" aria-haspopup="true" aria-expanded="false" aria-label="Menu behaviour" title="Menu behaviour" data-i18n-attrs="aria-label title"><span data-icon="pin" data-size="15"></span></button>
+        <div class="elev-md coque-pin-menu" id="nav-pin-menu" hidden>
+          <div class="coque-pin-head" data-i18n>Menu behaviour</div>
+          <button type="button" class="coque-pin-item" data-nav-mode="auto" data-i18n>Expand on hover</button>
+          <button type="button" class="coque-pin-item" data-nav-mode="open" data-i18n>Always expanded</button>
+          <button type="button" class="coque-pin-item" data-nav-mode="rail" data-i18n>Always collapsed</button>
+          <div class="coque-pin-head" data-i18n>Delay before expanding</div>
+          <button type="button" class="coque-pin-item" data-nav-delai="250" data-i18n>Short</button>
+          <button type="button" class="coque-pin-item" data-nav-delai="450" data-i18n>Medium</button>
+          <button type="button" class="coque-pin-item" data-nav-delai="800" data-i18n>Long</button>
+        </div>
+      </div>
       <button type="button" class="btn btn-ghost btn-icon coque-side-close" id="menu-fermer" aria-label="Close menu" title="Close menu" data-i18n-attrs="aria-label title"><span data-icon="close" data-size="14"></span></button>
     </div>
     <div class="coque-pagesearch" role="search">
@@ -479,6 +507,8 @@ for (const [k, d] of Object.entries(EDITION.documentation)) { const t = T.get(k)
 /*RECHERCHE*/
 // ── Règles de Mes tâches / Mes approbations (Norma 2.4, outils/taches-regles.mjs) ──
 /*TACHES*/
+// ── Comportement de la barre latérale (Norma 3.3, outils/nav-mode.mjs) ──
+/*NAV*/
 // Lectures de chaque table depuis le dernier redémarrage du serveur commun (seq_scan + idx_scan, lus par la sonde).
 for (const s of (DATA.sante?.tables || [])) { const t = T.get(key(s.app, s.table)); if (t) t.lectures = (s.stats?.lecturesSequentielles || 0) + (s.stats?.lecturesIndex || 0); }
 const AVEC_LECTURES = (DATA.sante?.tables || []).length > 0;
@@ -625,6 +655,66 @@ const Menu = (() => {
   etroit.addEventListener('change', () => { if (!etroit.matches) fermer(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ouvert() && !document.querySelector('.drawer')) fermer(); });
   return { ouvrir, fermer, etroit };
+})();
+// ── Barre latérale en verre : rail d'icônes, déploiement au survol, réglage (Norma 3.3, COQUE.md § 2 ter) ──
+// Même comportement que AppShell / Sidebar de la charte : le serveur pose is-rail / is-narrow d'après le cookie atrium-nav
+// (outils/nav-mode.mjs, pas de saut) ; ici la souris arrêtée pendant le délai déploie la barre par-dessus la page, la sortie
+// la replie, l'appui sur un lien annule l'attente (page ouverte sans déploiement), le focus clavier déploie, Échap replie.
+// > 1024 px seulement (coque.css) ; le tiroir ≤ 1024 px ne change pas.
+const BarreNav = (() => {
+  const coque = $('coque'), side = $('coque-side'), ancre = $('nav-pin-ancre'), pin = $('nav-pin'), menu = $('nav-pin-menu');
+  let pref = navPrefFromCookieHeader(document.cookie), peek = false, menuOuvert = false, timer, pressed = false;
+  const stop = () => { clearTimeout(timer); timer = undefined; };
+  const auto = () => pref.mode === 'auto';
+  // Libellés en infobulle quand la barre est réduite (lus aussi par les aides techniques dans le lien).
+  const titres = etroit => side.querySelectorAll('a.coque-entry').forEach(a => {
+    const l = a.querySelector('.coque-entry-label');
+    if (etroit && l) a.title = l.textContent; else a.removeAttribute('title');
+  });
+  const appliquer = () => {
+    const etroit = !menuOuvert && isNarrow(pref, peek);
+    coque.classList.toggle('is-rail', isRail(pref));
+    side.classList.toggle('is-narrow', etroit);
+    titres(etroit);
+    menu.querySelectorAll('[data-nav-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.navMode === pref.mode)));
+    menu.querySelectorAll('[data-nav-delai]').forEach(b => { b.setAttribute('aria-pressed', String(Number(b.dataset.navDelai) === pref.delay)); b.disabled = pref.mode !== 'auto'; });
+  };
+  const setPeek = v => { if (peek !== v) { peek = v; appliquer(); } };
+  const ouvrirMenu = v => {
+    menuOuvert = v; menu.hidden = !v; pin.setAttribute('aria-expanded', String(v));
+    if (v) pin.setAttribute('aria-controls', 'nav-pin-menu'); else pin.removeAttribute('aria-controls');
+    if (!v && auto() && !side.matches(':hover') && !side.contains(document.activeElement)) peek = false;
+    appliquer();
+  };
+  const choisir = p => { pref = navPrefOf(navPrefValue(p)); document.cookie = navPrefCookie(pref); peek = false; ouvrirMenu(false); document.dispatchEvent(new Event(NAV_COOKIE)); };
+  side.addEventListener('pointerenter', e => {
+    if (!auto() || e.pointerType === 'touch' || pressed) return;
+    stop(); timer = setTimeout(() => setPeek(true), pref.delay);
+  });
+  side.addEventListener('pointerleave', () => { stop(); pressed = false; if (auto() && !menuOuvert) setPeek(false); });
+  side.addEventListener('pointerdown', e => { if (!auto() || !e.target.closest('a')) return; stop(); pressed = true; });
+  side.addEventListener('focusin', e => {
+    if (!auto() || pressed) return;
+    let clavier = true;
+    try { clavier = e.target.matches(':focus-visible'); } catch { /* moteur ancien : compté comme le clavier */ }
+    if (!clavier) return;
+    stop(); setPeek(true);
+  });
+  side.addEventListener('focusout', e => { if (!auto() || menuOuvert || side.contains(e.relatedTarget)) return; setPeek(false); });
+  side.addEventListener('keydown', e => { if (e.key !== 'Escape' || !auto() || !peek || menuOuvert || e.defaultPrevented) return; stop(); setPeek(false); });
+  pin.addEventListener('click', () => ouvrirMenu(!menuOuvert));
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.navMode) choisir({ mode: b.dataset.navMode, delay: pref.delay });
+    else if (b.dataset.navDelai) choisir({ mode: pref.mode, delay: Number(b.dataset.navDelai) });
+    pin.focus();
+  });
+  document.addEventListener('pointerdown', e => { if (menuOuvert && !ancre.contains(e.target)) ouvrirMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOuvert) { e.preventDefault(); ouvrirMenu(false); pin.focus(); } }, true);
+  // Le menu est redessiné (recherche ⌘K, pastilles) : les infobulles suivent.
+  new MutationObserver(() => titres(side.classList.contains('is-narrow'))).observe(side, { childList: true, subtree: true });
+  appliquer();
+  return { appliquer };
 })();
 (() => {
   const q = $('page-q');

@@ -99,7 +99,7 @@ test('lecture refusée : bandeau « Matrix : source indisponible », jamais d’
 
 test('page : tronc commun sous la recherche ⌘K, dans l’ordre de COQUE.md § 2 bis, puis les sections par thème', () => {
   const source = readFileSync(new URL('../maquette/source.html', import.meta.url), 'utf8');
-  const side = source.slice(source.indexOf('<aside class="coque-side"'), source.indexOf('</aside>'));
+  const side = source.slice(source.indexOf('<aside class="coque-side'), source.indexOf('</aside>'));
   assert.ok(side.indexOf('coque-pagesearch') < side.indexOf('id="base-nav"') && side.indexOf('id="base-nav"') < side.indexOf('id="nav"'));
   assert.match(side, /<nav class="coque-nav coque-base-nav" id="base-nav" aria-label="Common menu"/);
   assert.match(source, /const BASE = \['accueil', 'mes-taches', 'mes-approbations', 'publications', 'liens'\];/);

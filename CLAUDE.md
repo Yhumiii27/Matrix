@@ -38,3 +38,9 @@ par `npm run norma:check` ; elles se changent dans le dépôt `Yhumiii27/Norma`,
   `task-rules.ts` de la charte dans `outils/taches-regles.mjs` (recopié dans la page, comparé à la charte par
   `test/mes-taches.test.mjs`) ; la maquette publiée montre des tâches fictives (`tachesSimulees`). Une décision se prend
   dans l'outil propriétaire (lien profond `lien`).
+- Barre latérale en verre (Norma 3.3, `norma/charte/COQUE.md` § 2 ter) : rail d'icônes par défaut, déployé par-dessus la
+  page quand la souris s'arrête (250 / 450 / 800 ms), replié à la sortie, clic direct sur une icône sans déploiement,
+  bouton épingle `.coque-pin` et son menu ; préférence dans le cookie commun `atrium-nav` (`auto.450`…). Règles de
+  `nav-mode.ts` de la charte reprises dans `outils/nav-mode.mjs` (recopié dans la page, constantes comparées par
+  `test/nav-mode.test.mjs`) ; `serveur.mjs` pose `is-rail` / `is-narrow` au premier rendu (`avecNav`) ; comportement
+  `BarreNav` de `maquette/source.html` ; tiroir ≤ 1024 px inchangé.

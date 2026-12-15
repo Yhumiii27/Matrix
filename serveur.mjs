@@ -89,6 +89,7 @@ import { roleDepuisEntra, roleDepuisAcces, personneDepuisJeton, debutConnexion, 
 import { traiterAlertes } from './outils/alertes.mjs';
 import { chargerConfiguration } from './outils/config.mjs';
 import { themeDeRequete, avecTheme } from './outils/theme.mjs';
+import { avecNav, navPrefFromCookieHeader } from './outils/nav-mode.mjs';
 import { langueDeRequete, avecLangue } from './outils/i18n.mjs';
 import { listerPublications, lirePublication, enregistrerPublication, appliquerPublication, retirerPublication, appliquerLien, etatDepot } from './outils/publications.mjs';
 import { AUTRES_OUTILS } from './outils/registre.mjs';
@@ -837,8 +838,9 @@ createServer(function traiter(req, res) {
     }
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       res.writeHead(200, { ...ENTETES, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'Cookie' });
-      // Langue (cookie matrix-lang, français par défaut) et affichage (cookie atrium-theme) posés sur <html>.
-      return res.end(avecLangue(avecTheme(pageCourante(), themeDeRequete(req.headers.cookie)), langueDeRequete(req.headers.cookie)));
+      // Langue (cookie matrix-lang, français par défaut) et affichage (cookie atrium-theme) posés sur <html> ; barre
+      // latérale en rail ou déployée d'après le cookie atrium-nav (Norma 3.3), dès le premier rendu.
+      return res.end(avecNav(avecLangue(avecTheme(pageCourante(), themeDeRequete(req.headers.cookie)), langueDeRequete(req.headers.cookie)), navPrefFromCookieHeader(req.headers.cookie)));
     }
     if (req.method === 'GET' && url.pathname === '/vendor/cytoscape.min.js' && cytoscape) {
       res.writeHead(200, { ...ENTETES, 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=604800, immutable' });

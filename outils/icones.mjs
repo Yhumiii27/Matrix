@@ -37,6 +37,8 @@ export const ICONES = {
   moon: 'moon',
   sun: 'sun',
   calendar: 'calendar-blank',
+  // Bouton épingle du réglage de la barre latérale (Norma 3.3, COQUE.md § 2 ter).
+  pin: 'push-pin',
   // Tronc commun des menus et Mes tâches (Norma 2.4, COQUE.md § 2 bis).
   tasks: 'check-square',
   stamp: 'stamp',

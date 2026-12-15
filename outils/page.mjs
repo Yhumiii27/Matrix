@@ -12,7 +12,6 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tracesIcones } from './icones.mjs';
 import { FR } from './i18n.mjs';
-import { tachesSimulees, jourMetier } from './mes-taches.mjs';
 
 export const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CDN_CYTOSCAPE = 'https://cdn.jsdelivr.net/npm/cytoscape@3.33.1/dist/cytoscape.min.js';
@@ -64,7 +63,9 @@ export function donnees({ dataDir = join(RACINE, 'data'), serveur = false, serve
     lignage: sante ? fluxObserves({ vues: sante.vues, liens: sante.liens, flux: flux.flux }) : null,
     // Mes tâches / Mes approbations (Norma 2.4) : la page servie les lit dans matrix.pub_taches (/api/taches) ; la
     // maquette publiée, sans serveur, montre des lignes fictives datées du jour.
-    taches: serveur ? null : (j => ({ lignes: tachesSimulees(j), indisponibles: [], aujourdhui: j, source: 'simulation' }))(jourMetier()),
+    // Maquette publiée : lignes fictives calculées à l'ouverture de la page (tachesSimulees de taches-regles.mjs), jamais
+    // figées à la construction.
+    taches: serveur ? null : { lignes: null, indisponibles: [], aujourdhui: null, source: 'simulation' },
   };
 }
 

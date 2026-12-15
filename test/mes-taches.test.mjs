@@ -114,11 +114,14 @@ test('page : tronc commun sous la recherche ⌘K, dans l’ordre de COQUE.md § 
   assert.ok(source.includes("fetch('/api/taches'"));
 });
 
-test('page construite : règles recopiées, lignes fictives dans la maquette publiée seulement', () => {
+test('page construite : règles recopiées, lignes fictives calculées à l’ouverture de la maquette publiée seulement', () => {
   const doc = construirePage({ forme: 'document' }), frag = construirePage({ forme: 'fragment' });
   for (const p of [doc, frag]) { assert.doesNotMatch(p, /\/\*TACHES\*\//); assert.match(p, /function baseCounts\(rows\)/); assert.doesNotMatch(p, /^export /m); }
   const donnees = p => JSON.parse(p.match(/<script id="matrix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(donnees(doc).taches, null);
   assert.equal(donnees(frag).taches.source, 'simulation');
-  assert.ok(donnees(frag).taches.lignes.length >= 5);
+  // Rien de daté dans la page publiée : les lignes fictives se calculent à l'ouverture (maquette identique d'un jour à l'autre).
+  assert.equal(donnees(frag).taches.lignes, null);
+  assert.match(frag, /function tachesSimulees\(today/);
+  assert.equal(construirePage({ forme: 'fragment' }), frag);
 });

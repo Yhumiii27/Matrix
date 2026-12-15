@@ -582,7 +582,9 @@ const marquerNav = () => {
   document.querySelectorAll('#nav .coque-sec').forEach(sec => sec.querySelector('.coque-sec-head')?.classList.toggle('is-bright', !!sec.querySelector('[aria-current="page"]')));
 };
 // Pastilles du tronc commun : tâches et approbations ouvertes de la personne dans toute la suite (baseCounts), jamais à zéro.
-let MES_TACHES = DATA.taches;
+let MES_TACHES = DATA.taches?.source === 'simulation' && !DATA.taches.lignes
+  ? (j => ({ ...DATA.taches, lignes: tachesSimulees(j), aujourdhui: j }))(jourMetier())
+  : DATA.taches;
 function badgesTaches() {
   const c = baseCounts(MES_TACHES?.lignes ?? []);
   for (const [id, n] of [['nav-taches', c.tasks], ['nav-approbations', c.approvals]]) { const el = $(id); if (el) { el.textContent = n; el.hidden = !n; } }

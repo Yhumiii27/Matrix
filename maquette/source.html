@@ -287,6 +287,9 @@ textarea.input { resize: vertical; min-height: 70px; font-family: inherit; }
       <input class="input" id="page-q" type="search" placeholder="Go to a page…" aria-label="Go to a page…" autocomplete="off" data-i18n-attrs="placeholder aria-label">
       <kbd class="coque-kbd">⌘K</kbd>
     </div>
+    <!-- Tronc commun des menus (Norma 2.4, COQUE.md § 2 bis) : Accueil, Mes tâches, Mes approbations, Publications, Liens
+         entre outils ; puis les sections par thème. -->
+    <nav class="coque-nav coque-base-nav" id="base-nav" aria-label="Common menu" data-i18n-attrs="aria-label"></nav>
     <nav class="coque-nav" id="nav" aria-label="Main navigation" data-i18n-attrs="aria-label"></nav>
     <footer class="coque-side-foot">
       <div class="overline" data-i18n>Linked applications</div>
@@ -339,6 +342,8 @@ textarea.input { resize: vertical; min-height: 70px; font-family: inherit; }
     </div>
     <div class="app-main">
       <section class="screen pad" id="s-accueil" data-title="Dashboard"></section>
+      <section class="screen pad" id="s-mes-taches" data-title="My tasks" hidden></section>
+      <section class="screen pad" id="s-mes-approbations" data-title="My approvals" hidden></section>
       <section class="screen" id="s-bibliotheque" data-title="Database library" hidden></section>
       <section class="screen pad" id="s-glossaire" data-title="Business glossary" hidden></section>
       <section class="screen pad" id="s-donnees" data-title="Data viewer" hidden></section>
@@ -472,6 +477,8 @@ for (const [k, d] of Object.entries(EDITION.documentation)) { const t = T.get(k)
 
 // ── Recherche plein texte et popularité (E-13) ──────────────────────────
 /*RECHERCHE*/
+// ── Règles de Mes tâches / Mes approbations (Norma 2.4, outils/taches-regles.mjs) ──
+/*TACHES*/
 // Lectures de chaque table depuis le dernier redémarrage du serveur commun (seq_scan + idx_scan, lus par la sonde).
 for (const s of (DATA.sante?.tables || [])) { const t = T.get(key(s.app, s.table)); if (t) t.lectures = (s.stats?.lecturesSequentielles || 0) + (s.stats?.lecturesIndex || 0); }
 const AVEC_LECTURES = (DATA.sante?.tables || []).length > 0;
@@ -514,8 +521,15 @@ const STATS = (() => {
 })();
 
 // ── Navigation ──────────────────────────────────────────────────────────
+// Les cinq premières entrées forment le tronc commun des menus (Norma 2.4, COQUE.md § 2 bis) : Accueil, Mes tâches, Mes
+// approbations, puis les deux entrées métier de Matrix (Publications, Liens entre outils) ; les autres vont par section.
+const BASE = ['accueil', 'mes-taches', 'mes-approbations', 'publications', 'liens'];
 const NAV = [
   ['accueil', tr('Home'), 'home'],
+  ['mes-taches', tr('My tasks'), 'tasks'],
+  ['mes-approbations', tr('My approvals'), 'stamp'],
+  ['publications', tr('Publications'), 'db'],
+  ['liens', tr('Links between tools'), 'flowArrow'],
   ['bibliotheque', tr('Library'), 'db'],
   ['glossaire', tr('Business glossary'), 'list'],
   ['donnees', tr('Data viewer'), 'table'],
@@ -525,8 +539,6 @@ const NAV = [
   ['referentiels', tr('Reference data'), 'list'],
   ['qualite', tr('Schema quality'), 'pulse'],
   ['sante', tr('Data health'), 'pulse'],
-  ['liens', tr('Links between tools'), 'ref'],
-  ['publications', tr('Publications'), 'table'],
   ['journal', tr('Unified log'), 'list'],
   ['rex', tr('Lessons learned'), 'eye'],
   ['correspondances', tr('Mappings'), 'key'],
@@ -534,7 +546,7 @@ const NAV = [
 ];
 let current = null;
 // Fil d'Ariane de chaque écran (COQUE.md § 3 : section › page ; le nom de l'outil est dans la marque, pas dans le fil).
-const GROUPE = { accueil: tr('Home'), bibliotheque: tr('Catalogue'), glossaire: tr('Catalogue'), donnees: tr('Catalogue'), graphe: tr('Catalogue'),
+const GROUPE = { accueil: tr('Home'), 'mes-taches': tr('Home'), 'mes-approbations': tr('Home'), bibliotheque: tr('Catalogue'), glossaire: tr('Catalogue'), donnees: tr('Catalogue'), graphe: tr('Catalogue'),
   flux: tr('Exchanges'), doublons: tr('Exchanges'), referentiels: tr('Exchanges'), liens: tr('Exchanges'), publications: tr('Exchanges'), correspondances: tr('Exchanges'),
   qualite: tr('Monitoring'), sante: tr('Monitoring'), journal: tr('Monitoring'), rex: tr('Monitoring'), administration: tr('Administration') };
 // Un en-tête .coque-header par écran : chaque <section class="screen"> est placée dans une vue (.vue) qui porte son en-tête
@@ -550,10 +562,33 @@ const OUTILS_ENTETE = [...$('entete-outils').children];
 document.querySelector('.vue:not([hidden]) .coque-header').append(...OUTILS_ENTETE);
 $('entete-outils').remove();
 // Menu : entrées .coque-entry ; pendant la saisie dans « Aller à une page… » (⌘K), les pages trouvées remplacent le menu.
-const entreeNav = ([id, label, ic]) => `<a class="coque-entry" href="#${id}" data-screen="${id}"><span class="coque-entry-icon">${icon(ic)}</span><span class="coque-entry-label">${label}</span>${id === 'doublons' ? '<span class="coque-badge" id="nav-doublons"></span>' : id === 'liens' ? '<span class="coque-badge" id="nav-liens" hidden></span>' : ''}</a>`;
-const dessinerNav = () => { $('nav').innerHTML = NAV.map(entreeNav).join(''); marquerNav(); navBadge(); if (typeof navLiens === 'function' && SANTE_PRETE) navLiens(); };
+const BADGES = { doublons: 'nav-doublons', liens: 'nav-liens', 'mes-taches': 'nav-taches', 'mes-approbations': 'nav-approbations' };
+const entreeNav = ([id, label, ic]) => `<a class="coque-entry" href="#${id}" data-screen="${id}"><span class="coque-entry-icon">${icon(ic)}</span><span class="coque-entry-label">${label}</span>${BADGES[id] ? `<span class="coque-badge" id="${BADGES[id]}" hidden></span>` : ''}</a>`;
+// Sections par thème sous le tronc commun : celles du fil d'Ariane (GROUPE), dans l'ordre du menu.
+const sectionsNav = () => {
+  const sections = new Map();
+  for (const n of NAV.filter(n => !BASE.includes(n[0]))) sections.set(GROUPE[n[0]], [...(sections.get(GROUPE[n[0]]) ?? []), n]);
+  return `<div class="coque-nav-sections">${[...sections].map(([titre, entrees]) => `<div class="coque-sec"><div class="coque-sec-head${entrees.some(n => n[0] === current) ? ' is-bright' : ''}"><span class="coque-entry-label">${esc(titre)}</span><span class="coque-sec-count">${entrees.length}</span></div>${entrees.map(entreeNav).join('')}</div>`).join('')}</div>`;
+};
+const dessinerNav = () => {
+  $('base-nav').hidden = false;
+  $('base-nav').innerHTML = NAV.filter(n => BASE.includes(n[0])).map(entreeNav).join('');
+  $('nav').innerHTML = sectionsNav(); marquerNav(); navBadge(); badgesTaches();
+  if (typeof navLiens === 'function' && SANTE_PRETE) navLiens();
+};
 let SANTE_PRETE = false;
-const marquerNav = () => document.querySelectorAll('#nav .coque-entry').forEach(a => a.dataset.screen === current ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+const marquerNav = () => {
+  document.querySelectorAll('#base-nav .coque-entry, #nav .coque-entry').forEach(a => a.dataset.screen === current ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('#nav .coque-sec').forEach(sec => sec.querySelector('.coque-sec-head')?.classList.toggle('is-bright', !!sec.querySelector('[aria-current="page"]')));
+};
+// Pastilles du tronc commun : tâches et approbations ouvertes de la personne dans toute la suite (baseCounts), jamais à zéro.
+let MES_TACHES = DATA.taches?.source === 'simulation' && !DATA.taches.lignes
+  ? (j => ({ ...DATA.taches, lignes: tachesSimulees(j), aujourdhui: j }))(jourMetier())
+  : DATA.taches;
+function badgesTaches() {
+  const c = baseCounts(MES_TACHES?.lignes ?? []);
+  for (const [id, n] of [['nav-taches', c.tasks], ['nav-approbations', c.approvals]]) { const el = $(id); if (el) { el.textContent = n; el.hidden = !n; } }
+}
 function navBadge() { const el = $('nav-doublons'); if (el) { const n = DOUBLONS.length - Decisions.count(); el.textContent = n; el.hidden = !n; el.title = tr('{n} group(s) to decide', { n }); } }
 dessinerNav();
 $('linked').innerHTML = APP_IDS.map(a => `<div class="linked">${appMark(a)}<span>${APPS[a].nom}</span><span class="sub text-muted" style="margin-left:auto">:${APPS[a].port}</span></div>`).join('');
@@ -601,6 +636,7 @@ const Menu = (() => {
   const dessiner = () => {
     if (!q.value.trim()) return dessinerNav();
     const hits = trouvees();
+    $('base-nav').hidden = true;
     $('nav').innerHTML = hits.length ? hits.map(([id, label, ic]) => `<a class="coque-entry" href="#${id}" data-screen="${id}"><span class="coque-entry-icon">${icon(ic)}</span><span class="coque-entry-hit"><span class="coque-entry-label">${label}</span><span class="coque-entry-section">${esc(GROUPE[id])}</span></span></a>`).join('')
       : `<div class="coque-nav-empty">${esc(tr('No page matches'))}</div>`;
     marquerNav();
@@ -651,7 +687,9 @@ new MutationObserver(() => {
 })();
 
 const rendered = {};
-function show(screen) {
+function show(cible) {
+  // Un écran peut porter des paramètres après « ? » (Mes tâches : #mes-taches?vue=kanban).
+  let screen = String(cible ?? '').split('?')[0];
   if (!NAV.some(n => n[0] === screen)) screen = 'accueil';
   current = screen;
   document.querySelectorAll('.vue').forEach(v => v.hidden = v.id !== 'v-' + screen);
@@ -659,7 +697,7 @@ function show(screen) {
   // Outils communs dans l'en-tête de l'écran affiché, ordre fixe ; la paire langue / affichage en dernier, à droite.
   $('v-' + screen).querySelector('.coque-header').append(...OUTILS_ENTETE);
   document.title = `${$('s-' + screen).dataset.title} · Matrix`;
-  if (!rendered[screen]) { rendered[screen] = true; RENDER[screen](); }
+  if (!rendered[screen] || ECRANS_TACHES.includes(screen)) { rendered[screen] = true; RENDER[screen](); }
   if (screen === 'graphe') Graph.ensure();
 }
 function go(screen) { if (location.hash !== '#' + screen) location.hash = screen; else show(screen); }
@@ -872,6 +910,7 @@ RENDER.accueil = () => {
         </div>
       </div>
       <div class="col">
+        <div id="accueil-taches"></div>
         <div><div class="sec-head"><h6 class="sec-title">${tr('To handle')}</h6><button class="sec-link" data-go="qualite">${tr('See all')}</button></div>
           ${[...DOUBLONS.filter(g => g.gravite === 'critique').map(g => ({ g: g.gravite, t: tr('{object}: {nature} in {n} tools', { object: g.objet, nature: NATURE[g.nature][0].toLowerCase(), n: new Set(g.tables.map(o => o.app)).size }), d: g.contenu, doublon: g.id })),
              ...FLUX.alertes.filter(a => a.gravite === 'critique').map(a => ({ g: a.gravite, t: a.titre, d: a.detail, go: 'qualite' }))]
@@ -889,9 +928,154 @@ RENDER.accueil = () => {
         </div>
       </div>
     </div></div>`;
+  Taches.encart($('accueil-taches'));
   $('s-accueil').addEventListener('click', e => { const r = e.target.closest('[data-app]'); if (r) Library.select({ app: r.dataset.app }); });
   $('s-accueil').addEventListener('keydown', e => { const r = e.target.closest('[data-app]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); Library.select({ app: r.dataset.app }); } });
 };
+
+// ── Mes tâches / Mes approbations (Norma 2.4, COQUE.md § 2 bis.4 et § 2 bis.5) ─────────────────────────────────
+// Toutes les tâches et approbations de la personne dans toute la suite : lues par le serveur dans matrix.pub_taches
+// (/api/taches, filtrées sur l'identifiant Clavis de la personne et ses suppléances) ; la maquette publiée montre des
+// lignes fictives. Même HTML et mêmes classes que MyTasks / MyApprovals de la charte (coque-task*, coque-kanban*,
+// coque-cal*, coque-appr*). Une décision ne se prend que dans l'outil propriétaire (lien profond `lien`, phase 1) :
+// Matrix ne publie aucune tâche, aucune carte ne se déplace et aucun bouton Approuver / Refuser n'est rendu ici.
+const ECRANS_TACHES = ['mes-taches', 'mes-approbations'];
+const Taches = (() => {
+  const CTX = { tool: 'matrix', remote: false };
+  const ETATS = { a_faire: tr('To do'), en_cours: tr('In progress'), en_attente: tr('Waiting'), faite: tr('Done'), annulee: tr('Cancelled') };
+  const SEAUX = { retard: tr('Late'), aujourdhui: tr('Today'), semaine: tr('This week'), plus_tard: tr('Later'), sans_echeance: tr('No due date'), terminee: tr('Completed') };
+  const VUES = { liste: [tr('List'), 'listBullets'], kanban: [tr('Board'), 'kanban'], calendrier: [tr('Calendar'), 'calendar'] };
+  const GROUPES = { echeance: tr('Due date'), outil: tr('Tool'), etat: tr('State'), type: tr('Type') };
+  const TRIS = { titre: tr('Task'), outil: tr('Tool'), echeance: tr('Due'), etat: tr('State'), priorite: tr('Priority') };
+  const ECHEANCES = { tout: tr('All'), retard: tr('Late'), semaine: tr('Due this week'), sans_echeance: tr('No due date') };
+  const st = { groupe: 'echeance', tri: 'echeance', sens: 'asc', mode: 'mois', date: null, outil: '', type: '', due: 'tout' };
+  let chargement = null;
+  const nomOutil = o => APPS[o]?.nom ?? o;
+  const source = o => `<span class="coque-task-src">${APPS[o] ? appMark(o, 16) : ''}<span>${esc(nomOutil(o))}</span></span>`;
+  const libelleType = r => LANG === 'en' && r.type_libelle_en ? r.type_libelle_en : r.type_libelle;
+  const titre = r => r.sensible && r.outil !== CTX.tool ? libelleType(r) : r.titre;
+  const sous = r => `<span class="coque-task-sub">${esc(libelleType(r))}${r.objet_ref ? ` · ${esc(r.objet_ref)}` : ''}${r.pour_le_compte_de ? ` · ${tr('as a stand-in')}` : ''}</span>`;
+  const jourCourt = (d, o) => new Intl.DateTimeFormat(LOCALE, { ...o, timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  const echeance = (r, today) => {
+    if (!r.echeance) return `<span class="coque-task-muted">${tr('No due date')}</span>`;
+    const tard = isLate(r, today);
+    return `<time datetime="${esc(r.echeance)}"${tard ? ' class="coque-task-late"' : ''}>${tard ? icon('warning', 13) : ''}${esc(jourCourt(r.echeance, { day: 'numeric', month: 'short' }))}${tard ? `<span class="coque-sr-only"> — ${tr('Late')}</span>` : ''}</time>`;
+  };
+  const etatTag = e => `<span class="tag ${e === 'a_faire' ? 'tag-outline' : e === 'en_cours' ? 'tag-accent' : 'tag-neutral'}">${ETATS[e]}</span>`;
+  // Lien profond vers l'outil propriétaire (adresse absolue de la ligne), dans un nouvel onglet.
+  const ouvrir = r => `<a class="btn btn-ghost coque-task-open" href="${esc(r.lien)}" target="_blank" rel="noopener">${tr('Open in')} ${esc(nomOutil(r.outil))}${icon('link', 13)}</a>`;
+  const bandeau = d => d.indisponibles?.length ? `<div class="coque-task-unavail" role="status">${icon('warning', 15)}<span>${esc(d.indisponibles.map(nomOutil).join(', '))} : ${tr('source unavailable')} — ${tr('their tasks are not shown')}</span></div>` : '';
+  const vide = texte => `<div class="coque-empty is-boxed">${texte}</div>`;
+  const raison = d => d.source === 'sans_serveur' ? `<p class="text-muted sub">${tr('Matrix is not connected to the shared server (MATRIX_DATABASE_URL): the tasks of the suite cannot be read.')}</p>`
+    : d.source === 'sans_personne' ? `<p class="text-muted sub">${tr('Sign in through Clavis to see your tasks: the password sign-in does not say who you are in the suite.')}</p>`
+    : d.source === 'simulation' ? `<p class="text-muted sub">${tr('Published mock-up: fictitious tasks, for the demonstration.')}</p>` : '';
+  const segment = (nom, options, valeur, libelle) => `<div class="coque-seg" role="group" aria-label="${esc(libelle)}">${Object.entries(options).map(([v, l]) => `<button type="button" class="coque-seg-opt" data-${nom}="${esc(v)}" aria-pressed="${v === valeur}">${Array.isArray(l) ? icon(l[1], 14) + ' ' + l[0] : l}</button>`).join('')}</div>`;
+
+  /** Lignes de la personne (une seule lecture par page ; la maquette a les siennes). */
+  function charger() {
+    if (MES_TACHES) return Promise.resolve(MES_TACHES);
+    chargement ??= fetch('/api/taches', { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+      .catch(() => ({ lignes: [], indisponibles: ['matrix'], aujourdhui: new Date().toISOString().slice(0, 10), source: 'serveur' }))
+      .then(d => { MES_TACHES = { ...d, lignes: dedupe(d.lignes || []) }; badgesTaches(); return MES_TACHES; });
+    return chargement;
+  }
+  const params = () => new URLSearchParams(location.hash.split('?')[1] || '');
+
+  function liste(lignes, today) {
+    if (!lignes.length) return vide(tr('No task'));
+    const groupes = groupTasks(sortTasks(lignes, st.tri, st.sens), st.groupe, today);
+    const nomGroupe = k => st.groupe === 'echeance' ? SEAUX[k] : st.groupe === 'etat' ? ETATS[k] : st.groupe === 'outil' ? esc(nomOutil(k)) : esc(libelleType(lignes.find(r => r.type === k) ?? { type_libelle: k }));
+    return `<div class="coque-toolbar"><div class="coque-filter-group"><span class="coque-filter-label">${tr('Group by')}</span>${segment('groupe', GROUPES, st.groupe, tr('Group by'))}</div></div>
+      <div class="table-wrap"><table class="table coque-task-table"><thead><tr>${Object.entries(TRIS).map(([k, l]) => `<th aria-sort="${st.tri === k ? (st.sens === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="coque-task-sort" data-tri="${k}">${l}</button></th>`).join('')}<th><span class="coque-sr-only">${tr('Open')}</span></th></tr></thead>
+      ${groupes.map(g => `<tbody><tr class="coque-task-group"><th scope="rowgroup" colspan="6">${nomGroupe(g.key)} <span class="coque-task-count">${g.items.length}</span></th></tr>
+        ${g.items.map(r => `<tr><td><span class="coque-task-title">${esc(titre(r))}</span>${sous(r)}</td><td>${source(r.outil)}</td><td>${echeance(r, today)}</td><td>${etatTag(r.etat)}</td><td>${r.priorite === 'haute' ? tr('High') : `<span class="coque-task-muted">${tr('Normal')}</span>`}</td><td class="coque-task-actions">${ouvrir(r)}</td></tr>`).join('')}</tbody>`).join('')}
+      </table></div>`;
+  }
+  function tableau(lignes, today) {
+    return `<div class="coque-kanban">${kanban(lignes).map(c => `<section class="coque-kanban-col" aria-label="${esc(ETATS[c.state])}"><h3 class="coque-kanban-head">${ETATS[c.state]} <span class="coque-task-count">${c.items.length}</span></h3>
+      ${c.items.map(r => `<article class="coque-kanban-card">${source(r.outil)}<a class="coque-task-title" href="${esc(r.lien)}" target="_blank" rel="noopener">${esc(titre(r))}</a>${sous(r)}
+        <span class="coque-kanban-meta">${echeance(r, today)}${r.priorite === 'haute' ? `<span class="coque-task-high">${tr('High')}</span>` : ''}</span></article>`).join('')}
+      ${c.items.length ? '' : `<span class="coque-empty">${tr('No task')}</span>`}</section>`).join('')}</div>`;
+  }
+  function calendrier(lignes, today) {
+    const date = st.date ?? today, mois = date.slice(0, 7);
+    const semaines = st.mode === 'mois' ? monthWeeks(date) : [weekDays(date)];
+    const jours = byDay(lignes);
+    const titreCal = st.mode === 'mois' ? jourCourt(`${mois}-01`, { month: 'long', year: 'numeric' })
+      : `${jourCourt(semaines[0][0], { day: 'numeric', month: 'short' })} – ${jourCourt(semaines[0][6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    return `<div class="coque-cal"><div class="coque-toolbar">${segment('mode', { mois: tr('Month'), semaine: tr('Week') }, st.mode, tr('Calendar period'))}
+      <div class="coque-filter-group"><button type="button" class="btn btn-ghost btn-icon" data-periode="-1" aria-label="${esc(tr('Previous period'))}" title="${esc(tr('Previous period'))}">${icon('caretLeft', 14)}</button>
+      <span class="coque-cal-title" aria-live="polite">${esc(titreCal)}</span>
+      <button type="button" class="btn btn-ghost btn-icon" data-periode="1" aria-label="${esc(tr('Next period'))}" title="${esc(tr('Next period'))}">${icon('chevronRight', 14)}</button></div></div>
+      <table class="coque-cal-grid${st.mode === 'semaine' ? ' is-week' : ''}"><caption class="coque-sr-only">${esc(titreCal)}</caption>
+      <thead><tr>${semaines[0].map(d => `<th scope="col">${esc(jourCourt(d, { weekday: 'short' }))}</th>`).join('')}</tr></thead>
+      <tbody>${semaines.map(w => `<tr>${w.map(d => `<td class="coque-cal-day${st.mode === 'mois' && d.slice(0, 7) !== mois ? ' is-out' : ''}${d === today ? ' is-today' : ''}"><span class="coque-cal-num"${d === today ? ' aria-current="date"' : ''}>${esc(jourCourt(d, { day: 'numeric' }))}</span>
+        ${(jours.get(d) ?? []).map(r => `<a class="coque-cal-item${r.etat === 'faite' ? ' is-done' : ''}" href="${esc(r.lien)}" target="_blank" rel="noopener" title="${esc(libelleType(r) + ' · ' + titre(r))}">${source(r.outil)}<span class="coque-cal-item-title">${esc(titre(r))}</span></a>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      ${lignes.some(r => r.echeance) ? '' : `<span class="coque-empty">${tr('No task with a due date')}</span>`}</div>`;
+  }
+
+  async function rendreTaches() {
+    const root = $('s-mes-taches');
+    root.innerHTML = `<p class="text-muted">${tr('Loading…')}</p>`;
+    const d = await charger();
+    const vue = TASK_VIEWS.includes(params().get('vue')) ? params().get('vue') : 'liste';
+    const today = d.aujourdhui;
+    root.innerHTML = `<div class="coque-tasks">
+      <div class="coque-toolbar"><div class="coque-seg" role="group" aria-label="${esc(tr('Task view'))}">${Object.entries(VUES).map(([v, [l, ic]]) => `<a class="coque-seg-opt" href="#mes-taches?vue=${v}"${v === vue ? ' aria-current="true"' : ''}>${icon(ic, 14)} ${l}</a>`).join('')}</div></div>
+      ${raison(d)}${bandeau(d)}
+      ${vue === 'kanban' ? tableau(d.lignes, today) : vue === 'calendrier' ? calendrier(d.lignes, today) : liste(d.lignes, today)}</div>`;
+    hydrateIcons(root);
+  }
+  async function rendreApprobations() {
+    const root = $('s-mes-approbations');
+    root.innerHTML = `<p class="text-muted">${tr('Loading…')}</p>`;
+    const d = await charger();
+    const today = d.aujourdhui;
+    const toutes = d.lignes.filter(r => r.nature === 'approbation');
+    const lignes = filterApprovals(toutes, st, today);
+    const outils = toolsOf(toutes), types = typesOf(st.outil ? toutes.filter(r => r.outil === st.outil) : toutes);
+    const chips = (nom, options, valeur, libelle) => `<div class="coque-chips" role="group" aria-label="${esc(libelle)}">${options.map(([v, l]) => `<button type="button" class="coque-chip" data-${nom}="${esc(v)}" aria-pressed="${v === valeur}">${esc(l)}</button>`).join('')}</div>`;
+    root.innerHTML = `<div class="coque-approvals">
+      <div class="coque-toolbar">
+        <div class="coque-filter-group"><span class="coque-filter-label">${tr('Tool')}</span>${chips('outil', [['', tr('All tools')], ...outils.map(o => [o, nomOutil(o)])], st.outil, tr('Tool'))}</div>
+        <div class="coque-filter-group"><span class="coque-filter-label">${tr('Type')}</span><select class="input coque-appr-type" data-type-filtre aria-label="${esc(tr('Type'))}"><option value="">${tr('All types')}</option>${types.map(t => `<option value="${esc(t.value)}"${t.value === st.type ? ' selected' : ''}>${esc(t.label)}</option>`).join('')}</select></div>
+        <div class="coque-filter-group"><span class="coque-filter-label">${tr('Due')}</span>${chips('due', Object.entries(ECHEANCES), st.due, tr('Due'))}</div>
+        <span class="coque-filter-note">${lignes.filter(isOpen).length} ${tr('to decide#approval')}</span>
+      </div>
+      ${raison(d)}${bandeau(d)}
+      ${lignes.length ? `<ul class="coque-appr-list">${lignes.map(r => `<li class="coque-appr-row">${source(r.outil)}<span class="coque-appr-main"><span class="coque-task-title">${esc(titre(r))}</span>${sous(r)}</span>
+        ${echeance(r, today)}${r.resultat ? `<span class="coque-appr-result">${r.resultat === 'approuvee' ? tr('Approved') : tr('Refused#approval')}</span>` : etatTag(r.etat)}
+        <span class="coque-task-actions">${ouvrir(r)}</span></li>`).join('')}</ul>` : vide(tr('No approval'))}</div>`;
+    hydrateIcons(root);
+  }
+  // Interactions (délégation sur les deux écrans) : groupe, tri, période du calendrier, filtres des approbations.
+  $('s-mes-taches').addEventListener('click', e => {
+    const b = e.target.closest('[data-groupe],[data-tri],[data-mode],[data-periode]'); if (!b) return;
+    if (b.dataset.groupe) st.groupe = b.dataset.groupe;
+    else if (b.dataset.tri) { st.sens = st.tri === b.dataset.tri && st.sens === 'asc' ? 'desc' : 'asc'; st.tri = b.dataset.tri; }
+    else if (b.dataset.mode) st.mode = b.dataset.mode;
+    else st.date = shiftPeriod(st.date ?? MES_TACHES.aujourdhui, st.mode, +b.dataset.periode);
+    rendreTaches();
+  });
+  $('s-mes-approbations').addEventListener('click', e => {
+    const b = e.target.closest('[data-outil],[data-due]'); if (!b) return;
+    if ('outil' in b.dataset) { st.outil = b.dataset.outil; st.type = ''; } else st.due = b.dataset.due;
+    rendreApprobations();
+  });
+  $('s-mes-approbations').addEventListener('change', e => { if (e.target.matches('[data-type-filtre]')) { st.type = e.target.value; rendreApprobations(); } });
+  // Encart « Mes tâches » de l'accueil : les trois premières tâches et approbations ouvertes, vers Mes tâches.
+  async function encart(el) {
+    const d = await charger();
+    const ouvertes = sortTasks(d.lignes.filter(isOpen)).slice(0, 3);
+    el.innerHTML = `<div class="sec-head"><h6 class="sec-title">${tr('My tasks')}</h6><button class="sec-link" data-go="mes-taches">${tr('See all')}</button></div>
+      ${ouvertes.length ? ouvertes.map(r => `<div class="alert-row hairline">${source(r.outil)}<div style="min-width:0;flex:1"><div>${esc(titre(r))}</div>${sous(r)}</div>${echeance(r, d.aujourdhui)}</div>`).join('') : `<p class="text-muted sub">${tr('No task')}</p>`}`;
+    hydrateIcons(el);
+  }
+  return { charger, rendreTaches, rendreApprobations, encart };
+})();
+RENDER['mes-taches'] = () => Taches.rendreTaches();
+RENDER['mes-approbations'] = () => Taches.rendreApprobations();
+Taches.charger();
 
 // ── Bibliothèque ────────────────────────────────────────────────────────
 const Library = (() => {

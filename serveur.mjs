@@ -15,6 +15,8 @@
 //   GET  /api/etat              état de santé des tables et des liens (dernière lecture du serveur commun)
 //   GET  /api/liens             registre des liens entre outils, état de chaque lien, journal des décisions
 //   POST /api/liens             décision sur un lien  { vue, lecteur, statut: autorise|refuse|demande, motif }
+//   GET  /api/taches            Mes tâches / Mes approbations : lignes de matrix.pub_taches de la personne connectée
+//                               (identifiant Clavis) et sources indisponibles (Norma 2.4, contrat taches-v1 § 4)
 //   POST /api/synchro           relire le serveur commun et recopier les tâches de la suite maintenant
 //   GET  /api/journal           journal unifié des outils (matrix.journal_unifie, D18) : outil, projet, recherche,
 //                               depuis, jusqu (AAAA-MM-JJ), apres_quand + apres_ref (page suivante), limite
@@ -91,6 +93,7 @@ import { langueDeRequete, avecLangue } from './outils/i18n.mjs';
 import { listerPublications, lirePublication, enregistrerPublication, appliquerPublication, retirerPublication, appliquerLien, etatDepot } from './outils/publications.mjs';
 import { AUTRES_OUTILS } from './outils/registre.mjs';
 import { recopierTaches } from './outils/taches.mjs';
+import { lireMesTaches, jourMetier } from './outils/mes-taches.mjs';
 
 // Toutes les variables d'environnement sont lues et contrôlées par outils/config.mjs (Norma § 9) : une variable invalide
 // arrête Matrix ici, avant l'écoute, une ligne par erreur.
@@ -660,6 +663,18 @@ createServer(function traiter(req, res) {
         console.log(`[${new Date().toISOString()}] visionneuse : ${acces.nom || 'anonyme'} (${acces.role}) lit ${r.outil}.${r.table} (page ${r.page}${r.contient ? `, filtre sur ${r.colonne}` : ''})`);
         json(res, 200, pourRole(r, acces.role));
       }, e => json(res, e.code === 404 ? 404 : /invalide|inconnu|impossible/.test(e.message) ? 422 : 502, { erreur: e.message }));
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/api/taches') {
+      // Mes tâches / Mes approbations (Norma 2.4, contrat taches-v1 § 4) : lignes de matrix.pub_taches de la personne
+      // connectée (identifiant Clavis de la session, et ses suppléances). Jamais d'erreur de page : sans serveur commun ou
+      // sans identifiant (mot de passe, accès libre), une liste vide et la raison ; une lecture impossible, le bandeau.
+      const aujourdhui = jourMetier();
+      if (!DB_URL) return json(res, 200, { lignes: [], indisponibles: [], aujourdhui, source: 'sans_serveur' });
+      if (!acces.oid) return json(res, 200, { lignes: [], indisponibles: [], aujourdhui, source: 'sans_personne' });
+      avecServeur(db => lireMesTaches(db, acces.oid))
+        .catch(e => { console.warn(`[${new Date().toISOString()}] matrix.pub_taches non lue : ${e.message}`); return { lignes: [], indisponibles: ['matrix'] }; })
+        .then(r => json(res, 200, { ...r, aujourdhui, source: 'serveur' }));
       return;
     }
     if (req.method === 'GET' && url.pathname === '/api/moi') return json(res, 200, { nom: acces.nom, role: acces.role, via: acces.via, entra: ENTRA.active });

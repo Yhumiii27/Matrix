@@ -61,6 +61,11 @@ export function donnees({ dataDir = join(RACINE, 'data'), serveur = false, serve
     sante,
     // Flux observés sur le serveur (liens appliqués et lignage des vues pub_), rapprochés des flux saisis (E-07).
     lignage: sante ? fluxObserves({ vues: sante.vues, liens: sante.liens, flux: flux.flux }) : null,
+    // Mes tâches / Mes approbations (Norma 2.4) : la page servie les lit dans matrix.pub_taches (/api/taches) ; la
+    // maquette publiée, sans serveur, montre des lignes fictives datées du jour.
+    // Maquette publiée : lignes fictives calculées à l'ouverture de la page (tachesSimulees de taches-regles.mjs), jamais
+    // figées à la construction.
+    taches: serveur ? null : { lignes: null, indisponibles: [], aujourdhui: null, source: 'simulation' },
   };
 }
 
@@ -68,7 +73,9 @@ export function construirePage({ forme = 'fragment', dataDir, serveurCommun = fa
   const json = JSON.stringify(donnees({ dataDir, serveur: forme === 'document', serveurCommun })).replace(/</g, '\\u003c');
   // Recherche plein texte (E-13) : outils/recherche.mjs recopié tel quel dans la page, sans ses « export ».
   const recherche = readFileSync(join(RACINE, 'outils/recherche.mjs'), 'utf8').replace(/^export /gm, '');
-  const source = readFileSync(join(RACINE, 'maquette/source.html'), 'utf8').replace('/*DONNEES*/', () => json).replace('/*RECHERCHE*/', () => recherche)
+  // Règles de Mes tâches / Mes approbations (Norma 2.4) : outils/taches-regles.mjs recopié de même.
+  const reglesTaches = readFileSync(join(RACINE, 'outils/taches-regles.mjs'), 'utf8').replace(/^export /gm, '');
+  const source = readFileSync(join(RACINE, 'maquette/source.html'), 'utf8').replace('/*DONNEES*/', () => json).replace('/*RECHERCHE*/', () => recherche).replace('/*TACHES*/', () => reglesTaches)
     .replace('/*ICONES*/', () => JSON.stringify(tracesIcones()))
     .replace('/*I18N*/', () => JSON.stringify(FR).replace(/</g, '\\u003c'))
     .replace('<!--FAVICON-->', () => FAVICON).replace('<!--LOGO-MARQUE-->', () => logo('marque')).replace('<!--LOGO-BARRE-->', () => logo('barre'));

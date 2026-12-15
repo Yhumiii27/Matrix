@@ -37,6 +37,14 @@ export const ICONES = {
   moon: 'moon',
   sun: 'sun',
   calendar: 'calendar-blank',
+  // Tronc commun des menus et Mes tâches (Norma 2.4, COQUE.md § 2 bis).
+  tasks: 'check-square',
+  stamp: 'stamp',
+  flowArrow: 'flow-arrow',
+  listBullets: 'list-bullets',
+  kanban: 'kanban',
+  caretLeft: 'caret-left',
+  warning: 'warning-circle',
 };
 
 let cache = null;

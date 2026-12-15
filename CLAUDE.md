@@ -29,3 +29,12 @@ par `npm run norma:check` ; elles se changent dans le dépôt `Yhumiii27/Norma`,
   `norma/charte/logos/matrix.svg` dans la marque de la barre latérale (`.coque-logo-mark`, 26 px) et de la barre supérieure
   (`.coque-topbar-mark`, 20 px) et en favicon (`<link rel="icon">` en adresse `data:`), dans la page servie comme dans la
   maquette publiée ; marques `<!--LOGO-MARQUE-->`, `<!--LOGO-BARRE-->`, `<!--FAVICON-->` de `maquette/source.html`.
+- Tronc commun des menus, Mes tâches et Mes approbations (Norma 2.4, `norma/charte/COQUE.md` § 2 bis) : bloc
+  `<nav class="coque-nav coque-base-nav" id="base-nav">` sous la recherche ⌘K (`BASE` de `maquette/source.html` : Accueil,
+  Mes tâches `#mes-taches`, Mes approbations `#mes-approbations`, Publications, Liens entre outils), puis les sections par
+  thème (`GROUPE`). Matrix lit sa propre vue `matrix.pub_taches` filtrée sur l'identifiant Clavis de la session (`oid`) dans
+  `personne_id` ou `pour_le_compte_de`, et `matrix.pub_taches_sources` (illisible, hors contrat) pour le bandeau
+  (`outils/mes-taches.mjs`, route `GET /api/taches`) : pas de variable `MATRIX_SUITE_TASKS`. Règles reprises de
+  `task-rules.ts` de la charte dans `outils/taches-regles.mjs` (recopié dans la page, comparé à la charte par
+  `test/mes-taches.test.mjs`) ; la maquette publiée montre des tâches fictives (`tachesSimulees`). Une décision se prend
+  dans l'outil propriétaire (lien profond `lien`).

@@ -264,3 +264,14 @@ test('visionneuse des données : sur le serveur commun seulement, mot de passe e
   assert.match((await r.json()).erreur, /MATRIX_DATABASE_URL/);
   assert.equal((await fetch(protege + '/api/donnees?outil=keystone&table=projects')).status, 401);
 });
+
+test('Mes tâches (Norma 2.4) : /api/taches sans serveur commun rend une liste vide et sa raison ; réservé comme le reste', async () => {
+  const r = await (await fetch(libre + '/api/taches')).json();
+  assert.deepEqual(r.lignes, []);
+  assert.deepEqual(r.indisponibles, []);
+  assert.equal(r.source, 'sans_serveur');
+  assert.match(r.aujourdhui, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal((await fetch(protege + '/api/taches')).status, 401);
+  const page = await (await fetch(libre + '/')).text();
+  assert.match(page, /id="base-nav"/);
+});

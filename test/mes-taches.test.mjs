@@ -3,6 +3,7 @@
 // matrix.pub_taches filtrée sur la personne (client factice : aucun serveur PostgreSQL), lecture refusée = bandeau, page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MENU_BASE } from '../outils/barre.mjs';
 import { readFileSync } from 'node:fs';
 import * as R from '../outils/taches-regles.mjs';
 import { lireMesTaches, ligneTache, tachesSimulees, jourMetier, COLONNES_TACHES } from '../outils/mes-taches.mjs';
@@ -102,7 +103,9 @@ test('page : tronc commun sous la recherche ⌘K, dans l’ordre de COQUE.md § 
   const side = source.slice(source.indexOf('<aside class="coque-side'), source.indexOf('</aside>'));
   assert.ok(side.indexOf('coque-pagesearch') < side.indexOf('id="base-nav"') && side.indexOf('id="base-nav"') < side.indexOf('id="nav"'));
   assert.match(side, /<nav class="coque-nav coque-base-nav" id="base-nav" aria-label="Common menu"/);
-  assert.match(source, /const BASE = \['accueil', 'mes-taches', 'mes-approbations', 'publications', 'liens'\];/);
+  // Tronc commun tenu par outils/barre.mjs (Norma 3.4), repris par la page.
+  assert.match(source, /const BASE = MENU_BASE;/);
+  assert.deepEqual(MENU_BASE, ['accueil', 'mes-taches', 'mes-approbations', 'publications', 'liens']);
   const nav = source.slice(source.indexOf('const NAV = ['), source.indexOf('];', source.indexOf('const NAV = [')));
   const ids = [...nav.matchAll(/\['([a-z-]+)', tr\('([^']+)'\), '(\w+)'\]/g)].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(ids.slice(0, 5), [['accueil', 'Home', 'home'], ['mes-taches', 'My tasks', 'tasks'], ['mes-approbations', 'My approvals', 'stamp'],

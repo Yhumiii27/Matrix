@@ -47,6 +47,10 @@ export const ICONES = {
   kanban: 'kanban',
   caretLeft: 'caret-left',
   warning: 'warning-circle',
+  // Barre à un niveau (Norma 3.4) : icônes des sections Catalogue et Suivi, menu de la personne.
+  books: 'books',
+  gauge: 'gauge',
+  caretUpDown: 'caret-up-down',
 };
 
 let cache = null;

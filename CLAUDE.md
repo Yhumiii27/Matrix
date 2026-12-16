@@ -25,6 +25,10 @@ par `npm run norma:check` ; elles se changent dans le dépôt `Yhumiii27/Norma`,
   paire langue / affichage `.coque-prefs` empilée en dernier, barre supérieure et tiroir ≤ 1024 px, panneau
   `.coque-panel` 640 px) ; `serveur.mjs` sert `/charte/nocturne.css`, `touch.css` et `coque.css`, que la maquette publiée
   (`npm run maquette`) recopie dans la page.
+- Barre à un niveau (Norma 3.4, `norma/charte/COQUE.md` § 2 quater) : barre fixe ; tronc commun puis une icône par section
+  (Catalogue, Échanges, Suivi ; Administration en entrée), 10 lignes (`outils/barre.mjs` : `MENU_BASE`, `MENU_SECTIONS`,
+  `railProblem`, recopié dans la page, `test/barre.test.mjs`) ; rail : volet `.coque-flyout` (clic, arrêt court en « toujours
+  réduite »), barre déployée : accordéon d'une section ; pied = la personne seule, les applications reliées dans son menu.
 - Logo de Matrix (Norma 2.3.0, `norma/charte/COQUE.md` § 2 et § 8 bis) : `outils/page.mjs` recopie
   `norma/charte/logos/matrix.svg` dans la marque de la barre latérale (`.coque-logo-mark`, 26 px) et de la barre supérieure
   (`.coque-topbar-mark`, 20 px) et en favicon (`<link rel="icon">` en adresse `data:`), dans la page servie comme dans la

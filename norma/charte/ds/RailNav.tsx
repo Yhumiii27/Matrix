@@ -99,7 +99,8 @@ export function RailSection({ label, icon: I, active, badge, before, children }:
   const head = useRef<HTMLButtonElement>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const byKeyboard = useRef(false);
+  // Held in state, not a ref: the flyout reads it while rendering (react-hooks/refs).
+  const [byKeyboard, setByKeyboard] = useState(false);
 
   const clear = () => {
     clearTimeout(openTimer.current);
@@ -113,7 +114,7 @@ export function RailSection({ label, icon: I, active, badge, before, children }:
 
   const show = (keyboard = false) => {
     clear();
-    byKeyboard.current = keyboard;
+    setByKeyboard(keyboard);
     ctx.setFly(key);
   };
   const hide = (focusHead = false) => {
@@ -167,7 +168,7 @@ export function RailSection({ label, icon: I, active, badge, before, children }:
         </div>
       )}
       {flying && (
-        <Flyout id={id} label={label} anchor={head} keyboard={byKeyboard.current} onEnter={() => clearTimeout(closeTimer.current)} onLeave={hideSoon} onClose={hide} onFollow={() => { hide(); closeNav(); }}>
+        <Flyout id={id} label={label} anchor={head} keyboard={byKeyboard} onEnter={() => clearTimeout(closeTimer.current)} onLeave={hideSoon} onClose={hide} onFollow={() => { hide(); closeNav(); }}>
           {before}
           {children}
         </Flyout>

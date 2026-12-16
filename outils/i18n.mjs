@@ -45,7 +45,8 @@ export function traduire(dico, lang, source, vars) {
 /** Dictionnaire anglais → français. Une clé = une seule traduction ; toute chaîne t('…') de la page y figure (test). */
 export const FR = {
   // Coque : marque, barre latérale, en-tête
-  'Main navigation': 'Navigation principale',
+  // Barre à un niveau (Norma 3.4, COQUE.md § 2 quater) : français repris de COQUE_FR.
+  'Menu sections': 'Sections du menu',
   'Linked applications': 'Applications reliées',
   'IT department': 'Service informatique',
   'Data administrator': 'Administrateur des données',

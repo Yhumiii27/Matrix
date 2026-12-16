@@ -13,6 +13,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
@@ -54,6 +55,8 @@ export const NAV_DELAY_LABELS: Record<NavDelayName, string> = {
   long: 'Long',
 };
 
+const noSubscribe = () => () => {};
+
 export function Sidebar({ name, logo, icon: I, children, footer }: SidebarProps) {
   const { t } = useI18n();
   const { navOpen, closeNav, navPref, setNavPref, peek, setPeek } = useCoque();
@@ -64,6 +67,12 @@ export function Sidebar({ name, logo, icon: I, children, footer }: SidebarProps)
   const auto = navPref.mode === 'auto';
   // The settings menu needs the full width: the bar stays expanded while it is open.
   const narrow = !menuOpen && isNarrow(navPref, peek);
+  // Norma 3.3.2: the drawer's class follows the shell's state only once this bar is hydrated. Rendered in its own Suspense,
+  // the bar can hydrate after the shell: a « Menu » pressed in between opens the drawer in the shell's state, and React does
+  // not patch a class that differs at hydration — the drawer stayed hidden while the page behind was inert. The server
+  // snapshot (false) keeps the hydration identical, the client one (true) adds `is-open` on the next render.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const open = navOpen && hydrated;
 
   const stopTimer = () => {
     clearTimeout(timer.current);
@@ -82,7 +91,8 @@ export function Sidebar({ name, logo, icon: I, children, footer }: SidebarProps)
     if (auto && !menuOpen) setPeek(false);
   };
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
-    if (!auto || !(e.target as HTMLElement).closest('a')) return;
+    // Norma 3.4: the icon of a section (RailSection) counts as a link — a quick click opens its flyout, nothing expands.
+    if (!auto || !(e.target as HTMLElement).closest('a, .coque-rail-head')) return;
     stopTimer();
     pressed.current = true;
   };
@@ -112,10 +122,10 @@ export function Sidebar({ name, logo, icon: I, children, footer }: SidebarProps)
 
   return (
     <>
-      <div className={cx('coque-backdrop', navOpen && 'is-on')} onClick={() => closeNav(true)} aria-hidden="true" />
+      <div className={cx('coque-backdrop', open && 'is-on')} onClick={() => closeNav(true)} aria-hidden="true" />
       <aside
         id={SIDEBAR_ID}
-        className={cx('coque-side', navOpen && 'is-open', narrow && 'is-narrow')}
+        className={cx('coque-side', open && 'is-open', narrow && 'is-narrow')}
         aria-label={t('Main menu')}
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}

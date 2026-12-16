@@ -113,11 +113,8 @@ select.input option { background: var(--color-surface); color: var(--color-text)
 .coque-main { height: 100vh; min-height: 0; overflow: hidden; }
 .coque-entry .coque-badge[hidden] { display: none; }
 .entete-outils { display: none; }
-.coque-side-foot .overline { font-size: var(--text-eyebrow); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--color-neutral-500); padding: 0 8px; }
 .linked { display: flex; align-items: center; gap: 8px; font-size: var(--text-ui); padding: 3px 8px; color: var(--color-neutral-300); }
 .mark { width: 18px; height: 18px; flex: none; border-radius: var(--radius-sm); border: 1px solid currentColor; display: inline-grid; vertical-align: middle; place-items: center; font-size: 9px; font-weight: var(--weight-strong); }
-.coque-user.is-static { cursor: default; }
-.coque-user.is-static:hover { background: var(--color-surface); }
 .coque-status-date .tag { font-size: 11px; }
 /* Rôle Lecture (E-02) : boutons de saisie masqués ; le serveur refuse de toute façon les modifications (403). */
 .lecture-seule #g-nouveau, .lecture-seule [data-g-modifier], .lecture-seule #qr-nouvelle, .lecture-seule [data-qr], .lecture-seule #pub-nouvelle { display: none !important; }
@@ -259,9 +256,12 @@ textarea.input { resize: vertical; min-height: 70px; font-family: inherit; }
 .coque-pin-item[aria-pressed="true"] { background: var(--color-accent-900); }
 .coque-pin-item:hover { background: var(--color-neutral-900); }
 .coque-pin-item:disabled { opacity: 0.45; cursor: not-allowed; }
-@media (min-width: 1025px) {
-  .coque-side.is-narrow .coque-side-foot .overline, .coque-side.is-narrow #linked { display: none; }
-}
+/* Barre à un niveau (Norma 3.4, COQUE.md § 2 quater ; classes coque-rail-*, coque-flyout de coque.css) : les pages d'une
+   section repliée sont cachées par l'attribut hidden ; le menu de la personne (applications reliées) est posé dans
+   <body>, à côté du rail ou au-dessus de la personne dans le tiroir, au-dessus de la page et du tiroir. */
+.coque-rail-items[hidden] { display: none; }
+.coque-user-menu { position: fixed; z-index: 67; width: 248px; max-height: calc(100vh - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: var(--radius-md); background: var(--color-surface); text-align: left; }
+.coque-user-menu[hidden] { display: none; }
 
 /* Un seul point de rupture (COQUE.md § 1) : ≤ 1024 px, barre supérieure et tiroir (coque.css), page qui défile. */
 @media (min-width: 1025px) {
@@ -316,18 +316,22 @@ textarea.input { resize: vertical; min-height: 70px; font-family: inherit; }
       <kbd class="coque-kbd">⌘K</kbd>
     </div>
     <!-- Tronc commun des menus (Norma 2.4, COQUE.md § 2 bis) : Accueil, Mes tâches, Mes approbations, Publications, Liens
-         entre outils ; puis les sections par thème. -->
+         entre outils ; puis une icône par section (Norma 3.4, COQUE.md § 2 quater, outils/barre.mjs). -->
     <nav class="coque-nav coque-base-nav" id="base-nav" aria-label="Common menu" data-i18n-attrs="aria-label"></nav>
-    <nav class="coque-nav" id="nav" aria-label="Main navigation" data-i18n-attrs="aria-label"></nav>
+    <nav class="coque-nav coque-rail-secs" id="nav" aria-label="Menu sections" data-i18n-attrs="aria-label"></nav>
+    <!-- Pied = la personne seule (Norma 3.4) ; les applications reliées sont dans son menu. -->
     <footer class="coque-side-foot">
-      <div class="overline" data-i18n>Linked applications</div>
-      <div id="linked"></div>
-      <div class="coque-user is-static">
-        <span class="coque-avatar">SI</span>
+      <button type="button" class="coque-user" id="personne" aria-haspopup="true" aria-expanded="false">
+        <span class="coque-avatar" aria-hidden="true">SI</span>
         <span class="coque-who"><span class="coque-who-name" data-i18n>IT department</span><span class="coque-who-role" data-i18n>Data administrator</span></span>
-      </div>
+        <span class="coque-user-caret" data-icon="caretUpDown" data-size="12"></span>
+      </button>
     </footer>
   </aside>
+  <div class="elev-md coque-user-menu" id="personne-menu" role="group" aria-label="Linked applications" data-i18n-attrs="aria-label" hidden>
+    <div class="coque-pin-head" data-i18n>Linked applications</div>
+    <div id="linked"></div>
+  </div>
   <div class="coque-backdrop" id="menu-voile"></div>
   <main class="coque-main" id="contenu" tabindex="-1">
     <div class="coque-topbar">
@@ -509,6 +513,8 @@ for (const [k, d] of Object.entries(EDITION.documentation)) { const t = T.get(k)
 /*TACHES*/
 // ── Comportement de la barre latérale (Norma 3.3, outils/nav-mode.mjs) ──
 /*NAV*/
+// ── Barre à un niveau : tronc commun, sections, règle des 12 lignes (Norma 3.4, outils/barre.mjs) ──
+/*BARRE*/
 // Lectures de chaque table depuis le dernier redémarrage du serveur commun (seq_scan + idx_scan, lus par la sonde).
 for (const s of (DATA.sante?.tables || [])) { const t = T.get(key(s.app, s.table)); if (t) t.lectures = (s.stats?.lecturesSequentielles || 0) + (s.stats?.lecturesIndex || 0); }
 const AVEC_LECTURES = (DATA.sante?.tables || []).length > 0;
@@ -552,8 +558,9 @@ const STATS = (() => {
 
 // ── Navigation ──────────────────────────────────────────────────────────
 // Les cinq premières entrées forment le tronc commun des menus (Norma 2.4, COQUE.md § 2 bis) : Accueil, Mes tâches, Mes
-// approbations, puis les deux entrées métier de Matrix (Publications, Liens entre outils) ; les autres vont par section.
-const BASE = ['accueil', 'mes-taches', 'mes-approbations', 'publications', 'liens'];
+// approbations, puis les deux entrées métier de Matrix (Publications, Liens entre outils) ; les autres vont par section
+// (MENU_SECTIONS de outils/barre.mjs, une icône chacune, Norma 3.4).
+const BASE = MENU_BASE;
 const NAV = [
   ['accueil', tr('Home'), 'home'],
   ['mes-taches', tr('My tasks'), 'tasks'],
@@ -593,24 +600,33 @@ document.querySelector('.vue:not([hidden]) .coque-header').append(...OUTILS_ENTE
 $('entete-outils').remove();
 // Menu : entrées .coque-entry ; pendant la saisie dans « Aller à une page… » (⌘K), les pages trouvées remplacent le menu.
 const BADGES = { doublons: 'nav-doublons', liens: 'nav-liens', 'mes-taches': 'nav-taches', 'mes-approbations': 'nav-approbations' };
-const entreeNav = ([id, label, ic]) => `<a class="coque-entry" href="#${id}" data-screen="${id}"><span class="coque-entry-icon">${icon(ic)}</span><span class="coque-entry-label">${label}</span>${BADGES[id] ? `<span class="coque-badge" id="${BADGES[id]}" hidden></span>` : ''}</a>`;
-// Sections par thème sous le tronc commun : celles du fil d'Ariane (GROUPE), dans l'ordre du menu.
-const sectionsNav = () => {
-  const sections = new Map();
-  for (const n of NAV.filter(n => !BASE.includes(n[0]))) sections.set(GROUPE[n[0]], [...(sections.get(GROUPE[n[0]]) ?? []), n]);
-  return `<div class="coque-nav-sections">${[...sections].map(([titre, entrees]) => `<div class="coque-sec"><div class="coque-sec-head${entrees.some(n => n[0] === current) ? ' is-bright' : ''}"><span class="coque-entry-label">${esc(titre)}</span><span class="coque-sec-count">${entrees.length}</span></div>${entrees.map(entreeNav).join('')}</div>`).join('')}</div>`;
-};
+const entreeNav = ([id, label, ic], item = false) => `<a class="coque-entry${item ? ' is-item' : ''}" href="#${id}" data-screen="${id}"><span class="coque-entry-icon">${icon(ic)}</span><span class="coque-entry-label">${label}</span>${BADGES[id] ? `<span class="coque-badge" id="${BADGES[id]}" hidden></span>` : ''}</a>`;
+// Sections (Norma 3.4, COQUE.md § 2 quater) : une ligne par section (icône, libellé, pastille, caret) ; une section d'une
+// seule page devient une entrée (Administration). Comportement (accordéon, volet à côté du rail) : Sections, plus bas.
+const sectionsNav = () => MENU_SECTIONS.filter(sec => sec.pages.length).map(sec => {
+  const entrees = sec.pages.map(id => NAV.find(n => n[0] === id));
+  if (entrees.length === 1) return entreeNav(entrees[0]);
+  return `<div class="coque-rail-sec" data-sec="${sec.key}"><button type="button" class="coque-entry coque-rail-head" aria-expanded="false" aria-controls="sec-${sec.key}"><span class="coque-entry-icon">${icon(sec.icon)}</span><span class="coque-entry-label">${esc(tr(sec.label))}</span><span class="coque-badge" hidden></span><span class="coque-rail-caret">${icon('chevronRight', 11)}</span></button>`
+    + `<div class="coque-rail-items" id="sec-${sec.key}" hidden>${entrees.map(n => entreeNav(n, true)).join('')}</div></div>`;
+}).join('');
 const dessinerNav = () => {
   $('base-nav').hidden = false;
-  $('base-nav').innerHTML = NAV.filter(n => BASE.includes(n[0])).map(entreeNav).join('');
+  $('base-nav').innerHTML = NAV.filter(n => BASE.includes(n[0])).map(n => entreeNav(n)).join('');
   $('nav').innerHTML = sectionsNav(); marquerNav(); navBadge(); badgesTaches();
   if (typeof navLiens === 'function' && SANTE_PRETE) navLiens();
 };
 let SANTE_PRETE = false;
 const marquerNav = () => {
-  document.querySelectorAll('#base-nav .coque-entry, #nav .coque-entry').forEach(a => a.dataset.screen === current ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  document.querySelectorAll('#nav .coque-sec').forEach(sec => sec.querySelector('.coque-sec-head')?.classList.toggle('is-bright', !!sec.querySelector('[aria-current="page"]')));
+  document.querySelectorAll('#base-nav .coque-entry, #nav a.coque-entry').forEach(a => a.dataset.screen === current ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  Sections.maj();
 };
+// Pastille d'une section : somme des pastilles de ses pages (un point dans le rail), jamais à zéro.
+function badgesSections() {
+  document.querySelectorAll('#nav .coque-rail-sec').forEach(sec => {
+    const n = [...sec.querySelectorAll('.coque-rail-items .coque-badge:not([hidden])')].reduce((t, b) => t + (Number(b.textContent) || 0), 0);
+    const b = sec.querySelector('.coque-rail-head > .coque-badge'); b.textContent = n; b.hidden = !n;
+  });
+}
 // Pastilles du tronc commun : tâches et approbations ouvertes de la personne dans toute la suite (baseCounts), jamais à zéro.
 let MES_TACHES = DATA.taches?.source === 'simulation' && !DATA.taches.lignes
   ? (j => ({ ...DATA.taches, lignes: tachesSimulees(j), aujourdhui: j }))(jourMetier())
@@ -619,7 +635,111 @@ function badgesTaches() {
   const c = baseCounts(MES_TACHES?.lignes ?? []);
   for (const [id, n] of [['nav-taches', c.tasks], ['nav-approbations', c.approvals]]) { const el = $(id); if (el) { el.textContent = n; el.hidden = !n; } }
 }
-function navBadge() { const el = $('nav-doublons'); if (el) { const n = DOUBLONS.length - Decisions.count(); el.textContent = n; el.hidden = !n; el.title = tr('{n} group(s) to decide', { n }); } }
+function navBadge() { const el = $('nav-doublons'); if (el) { const n = DOUBLONS.length - Decisions.count(); el.textContent = n; el.hidden = !n; el.title = tr('{n} group(s) to decide', { n }); } badgesSections(); }
+// ── Barre à un niveau : accordéon et volet des sections (Norma 3.4, COQUE.md § 2 quater) ──
+// Même comportement que RailSections / RailSection de la charte (norma/charte/ds/RailNav.tsx), en JavaScript simple.
+//   Barre déployée (et tiroir ≤ 1024 px) : accordéon, une seule section ouverte, par défaut celle de la page courante ;
+//   un changement de page rouvre la sienne.
+//   Rail (> 1024 px, barre réduite) : l'icône seule ; un clic ouvre le volet .coque-flyout à côté du rail (posé dans
+//   <body>) ; en « toujours réduite », un arrêt court de la souris (250 ms) l'ouvre aussi. Le volet se ferme quand la
+//   souris le quitte, par Échap (focus rendu à l'icône), par un clic ailleurs, quand on suit un lien, ou quand la barre
+//   se déploie. Ouvert au clavier, le focus va à sa première page ; Tab au-delà de la dernière le referme.
+const Sections = (() => {
+  const side = $('coque-side'), compact = matchMedia('(max-width: 1024px)');
+  let ouverte, page = null, vol = null, volet = null, tOuvrir, tFermer, prefNav = () => navPrefFromCookieHeader(document.cookie);
+  const etroite = () => !compact.matches && side.classList.contains('is-narrow');
+  const tete = key => document.querySelector(`#nav .coque-rail-sec[data-sec="${key}"] > .coque-rail-head`);
+  const effacer = () => { clearTimeout(tOuvrir); clearTimeout(tFermer); };
+  function fermer(rendreFocus = false) {
+    effacer();
+    if (!volet) return;
+    const key = vol, v = volet;
+    volet = null; vol = null; v.remove(); maj();
+    if (rendreFocus) tete(key)?.focus();
+  }
+  const fermerBientot = () => { effacer(); tFermer = setTimeout(() => fermer(), 220); };
+  function placer() {
+    if (!volet) return;
+    const a = tete(vol)?.getBoundingClientRect(), b = side.getBoundingClientRect();
+    if (!a) return fermer();
+    const ecart = 8, h = volet.offsetHeight;
+    volet.style.top = Math.max(ecart, Math.min(a.top - 10, innerHeight - h - ecart)) + 'px';
+    volet.style.left = (b.right + ecart) + 'px';
+    volet.style.visibility = '';
+  }
+  function ouvrir(key, clavier = false) {
+    effacer();
+    if (vol === key) return;
+    if (volet) fermer();
+    const sec = document.querySelector(`#nav .coque-rail-sec[data-sec="${key}"]`); if (!sec) return;
+    const libelle = sec.querySelector('.coque-rail-head .coque-entry-label').textContent;
+    volet = document.createElement('div');
+    volet.className = 'coque-flyout'; volet.id = 'nav-volet'; volet.setAttribute('role', 'group'); volet.setAttribute('aria-label', libelle);
+    volet.style.visibility = 'hidden';
+    const liste = document.createElement('div'); liste.className = 'coque-nav';
+    sec.querySelectorAll('.coque-rail-items > .coque-entry').forEach(a => { const c = a.cloneNode(true); c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); c.removeAttribute('title'); liste.append(c); });
+    const titre = document.createElement('div'); titre.className = 'coque-flyout-title'; titre.textContent = libelle;
+    volet.append(titre, liste);
+    volet.addEventListener('pointerenter', () => clearTimeout(tFermer));
+    volet.addEventListener('pointerleave', fermerBientot);
+    volet.addEventListener('click', e => { if (e.target.closest('a[href]')) { fermer(); Menu.fermer(false); } });
+    volet.addEventListener('focusout', e => {
+      const n = e.relatedTarget;
+      if (n && (volet?.contains(n) || tete(vol)?.contains(n))) return;
+      fermer(!n || n === document.body);
+    });
+    document.body.append(volet);
+    vol = key; maj(); placer();
+    if (clavier) volet.querySelector('a')?.focus();
+  }
+  // État des sections d'après la page courante, l'accordéon et la forme de la barre (aucun nouveau dessin du menu).
+  function maj() {
+    if (current !== page) { page = current; ouverte = undefined; }
+    const etr = etroite();
+    if (!etr && volet) { const v = volet; volet = null; vol = null; v.remove(); }
+    document.querySelectorAll('#nav .coque-rail-sec').forEach(sec => {
+      const key = sec.dataset.sec, h = sec.querySelector('.coque-rail-head'), items = sec.querySelector('.coque-rail-items');
+      const active = !!items.querySelector('[aria-current="page"]');
+      const deployee = ouverte === undefined ? active : ouverte === key;
+      h.classList.toggle('is-on', active);
+      sec.classList.toggle('is-expanded', deployee && !etr);
+      items.hidden = etr || !deployee;
+      h.setAttribute('aria-expanded', String(etr ? vol === key : deployee));
+      if (etr) { h.title = h.querySelector('.coque-entry-label').textContent; if (vol === key) h.setAttribute('aria-controls', 'nav-volet'); else h.removeAttribute('aria-controls'); }
+      else { h.removeAttribute('title'); h.setAttribute('aria-controls', items.id); }
+    });
+  }
+  const nav = $('nav');
+  nav.addEventListener('click', e => {
+    const h = e.target.closest('.coque-rail-head'); if (!h) return;
+    const key = h.parentElement.dataset.sec;
+    if (etroite()) { if (vol === key) fermer(); else ouvrir(key, e.detail === 0); return; }
+    const deployee = h.getAttribute('aria-expanded') === 'true';
+    ouverte = deployee ? null : key; maj();
+  });
+  nav.addEventListener('pointerover', e => {
+    const h = e.target.closest('.coque-rail-head'); if (!h || h.contains(e.relatedTarget) || !etroite()) return;
+    const key = h.parentElement.dataset.sec;
+    clearTimeout(tFermer);
+    // « Toujours réduite » : un arrêt court sur l'icône ouvre le volet ; en « automatique », l'arrêt déploie toute la barre.
+    if (prefNav().mode === 'rail' && vol !== key) { clearTimeout(tOuvrir); tOuvrir = setTimeout(() => ouvrir(key), NAV_DELAYS.short); }
+  });
+  nav.addEventListener('pointerout', e => {
+    const h = e.target.closest('.coque-rail-head'); if (!h || h.contains(e.relatedTarget) || !etroite()) return;
+    if (vol === h.parentElement.dataset.sec) fermerBientot(); else clearTimeout(tOuvrir);
+  });
+  document.addEventListener('pointerdown', e => { if (volet && !volet.contains(e.target) && !tete(vol)?.contains(e.target)) fermer(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !volet || e.defaultPrevented) return;
+    e.preventDefault();
+    fermer(volet.contains(document.activeElement) || document.activeElement === tete(vol));
+  });
+  addEventListener('resize', placer);
+  // La barre se déploie (survol, clavier, réglage) ou la mise en page change : plus de volet, accordéon à jour.
+  new MutationObserver(() => maj()).observe(side, { attributes: true, attributeFilter: ['class'] });
+  compact.addEventListener('change', () => maj());
+  return { maj, fermer, ouverte: () => vol };
+})();
 dessinerNav();
 $('linked').innerHTML = APP_IDS.map(a => `<div class="linked">${appMark(a)}<span>${APPS[a].nom}</span><span class="sub text-muted" style="margin-left:auto">:${APPS[a].port}</span></div>`).join('');
 $('collect-tag').innerHTML = icon('calendar', 14) + esc(tr('Schemas read on {date}', { date: new Date(CAT.generatedAt).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) }));
@@ -653,7 +773,7 @@ const Menu = (() => {
   voile.addEventListener('click', () => fermer());
   side.addEventListener('click', e => { if (e.target.closest('a[href^="#"]')) fermer(false); });
   etroit.addEventListener('change', () => { if (!etroit.matches) fermer(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ouvert() && !document.querySelector('.drawer')) fermer(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ouvert() && !e.defaultPrevented && !document.querySelector('.drawer')) fermer(); });
   return { ouvrir, fermer, etroit };
 })();
 // ── Barre latérale en verre : rail d'icônes, déploiement au survol, réglage (Norma 3.3, COQUE.md § 2 ter) ──
@@ -692,7 +812,8 @@ const BarreNav = (() => {
     stop(); timer = setTimeout(() => setPeek(true), pref.delay);
   });
   side.addEventListener('pointerleave', () => { stop(); pressed = false; if (auto() && !menuOuvert) setPeek(false); });
-  side.addEventListener('pointerdown', e => { if (!auto() || !e.target.closest('a')) return; stop(); pressed = true; });
+  // Un clic direct sur un lien ou sur l'icône d'une section (volet, Norma 3.4) n'attend pas le déploiement.
+  side.addEventListener('pointerdown', e => { if (!auto() || !e.target.closest('a, .coque-rail-head')) return; stop(); pressed = true; });
   side.addEventListener('focusin', e => {
     if (!auto() || pressed) return;
     let clavier = true;
@@ -715,6 +836,29 @@ const BarreNav = (() => {
   new MutationObserver(() => titres(side.classList.contains('is-narrow'))).observe(side, { childList: true, subtree: true });
   appliquer();
   return { appliquer };
+})();
+// ── Menu de la personne (Norma 3.4, COQUE.md § 2 quater : pied = la personne seule) : les applications reliées ──
+// Posé dans <body> : à côté du rail (> 1024 px), au-dessus de la personne dans le tiroir (≤ 1024 px). Échap, un clic
+// ailleurs ou un nouveau clic sur la personne le ferment.
+const Personne = (() => {
+  const bouton = $('personne'), menu = $('personne-menu'), side = $('coque-side');
+  const ouvert = () => !menu.hidden;
+  const placer = () => {
+    if (!ouvert()) return;
+    const b = bouton.getBoundingClientRect(), s = side.getBoundingClientRect(), ecart = 8;
+    if (Menu.etroit.matches) { menu.style.left = b.left + 'px'; menu.style.bottom = (innerHeight - b.top + 4) + 'px'; }
+    else { menu.style.left = (s.right + ecart) + 'px'; menu.style.bottom = Math.max(ecart, innerHeight - b.bottom) + 'px'; }
+  };
+  const basculer = v => {
+    menu.hidden = !v; bouton.setAttribute('aria-expanded', String(v));
+    if (v) { bouton.setAttribute('aria-controls', 'personne-menu'); placer(); } else bouton.removeAttribute('aria-controls');
+  };
+  bouton.addEventListener('click', () => basculer(!ouvert()));
+  document.addEventListener('pointerdown', e => { if (ouvert() && !menu.contains(e.target) && !bouton.contains(e.target)) basculer(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ouvert()) { e.preventDefault(); basculer(false); bouton.focus(); } }, true);
+  addEventListener('resize', placer);
+  new MutationObserver(placer).observe(side, { attributes: true, attributeFilter: ['class'] });
+  return { fermer: () => basculer(false) };
 })();
 (() => {
   const q = $('page-q');

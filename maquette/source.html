@@ -53,9 +53,9 @@ a { color: var(--color-accent); text-underline-offset: 3px; }
 /* Boutons, champs, segments, étiquettes (Nocturne) */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-decoration: none; font: inherit; font-weight: 500; font-size: var(--text-ui); line-height: 1.2; color: var(--color-text); background: transparent; border: 1px solid transparent; padding: 6px 10px; border-radius: var(--radius-md); white-space: nowrap; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn-primary { color: var(--color-accent); border-color: var(--color-accent); }
-.btn-primary:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
-.btn-primary:active { background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
+.btn-primary { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); } /* Norma 3.5 : plein */
+.btn-primary:hover { background: color-mix(in srgb, var(--color-accent) 86%, var(--color-text)); }
+.btn-primary:active { background: color-mix(in srgb, var(--color-accent) 74%, var(--color-text)); }
 .btn-secondary { border-color: var(--color-divider); }
 .btn-secondary:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
 .btn-ghost { color: var(--color-accent); padding-inline: 4px; }
@@ -75,7 +75,8 @@ select.input option { background: var(--color-surface); color: var(--color-text)
 .list-head > div, .toolbar > div { min-width: 0; max-width: 100%; }
 .seg button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; font: inherit; font-size: var(--text-small); color: inherit; background: transparent; border: 0; cursor: pointer; white-space: nowrap; }
 .seg button + button { border-left: 1px solid var(--color-divider); }
-.seg button[aria-pressed="true"] { color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.seg button[aria-pressed="true"] { color: var(--color-on-accent); background: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); } /* Norma 3.5 : segment choisi plein */
+.seg button[aria-pressed="true"] .n { color: inherit; }
 .seg button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
 .seg button:focus-visible { outline-offset: -2px; }
 .seg .n { color: var(--muted); font-size: 11px; }
@@ -96,7 +97,7 @@ select.input option { background: var(--color-surface); color: var(--color-text)
 
 /* Tableaux : filets qui s'estompent aux deux bouts */
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-ui); }
-.table th { text-align: left; font-size: var(--text-eyebrow); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--color-text) 60%, transparent); padding: 6px 8px; white-space: nowrap; }
+.table th { text-align: left; font-size: var(--text-eyebrow); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--color-neutral-300); background: var(--color-secondary); padding: 6px 8px; white-space: nowrap; } /* Norma 3.5 : en-tête sur le ton secondaire */
 .table td { padding: 7px 8px; vertical-align: top; }
 .table thead tr { background: linear-gradient(to right, transparent, var(--color-divider) 48px, var(--color-divider) calc(100% - 48px), transparent) no-repeat bottom / 100% 1px; }
 .table tbody tr { background: linear-gradient(to right, transparent, var(--rule) 48px, var(--rule) calc(100% - 48px), transparent) no-repeat bottom / 100% 1px; }
@@ -130,7 +131,10 @@ select.input option { background: var(--color-surface); color: var(--color-text)
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 26px; }
-.kpi { text-align: left; border: 0; cursor: pointer; color: inherit; font: inherit; gap: 2px; }
+.kpi { text-align: left; border: 0; border-top: 3px solid var(--color-accent); cursor: pointer; color: inherit; font: inherit; gap: 2px; } /* Norma 3.5 : filet d'accent */
+/* Tuile principale de l'accueil (Norma 3.5, une par page au plus) : aplat d'accent, texte --color-on-accent. */
+.kpi.is-lead { background: var(--color-accent); color: var(--color-on-accent); }
+.kpi.is-lead .card-kicker, .kpi.is-lead .card-meta { color: var(--color-on-accent); }
 .kpi:hover { box-shadow: var(--shadow-sm); }
 .kpi-value { font-size: var(--text-kpi-lg); line-height: 1.1; font-weight: 500; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -229,7 +233,7 @@ select.input option { background: var(--color-surface); color: var(--color-text)
 .option[aria-pressed="true"] { border-color: var(--color-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 25%, transparent); }
 .option-head { display: flex; align-items: center; gap: 8px; font-size: var(--text-control); }
 .option-id { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1.5px solid var(--color-neutral-600); display: grid; place-items: center; font-size: var(--text-eyebrow); font-weight: 600; }
-.option[aria-pressed="true"] .option-id { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-bg); }
+.option[aria-pressed="true"] .option-id { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
 .field { display: flex; flex-direction: column; gap: 5px; }
 .field-label { font-size: var(--text-small); color: color-mix(in srgb, var(--color-text) 70%, transparent); }
 textarea.input { resize: vertical; min-height: 70px; font-family: inherit; }
@@ -1124,7 +1128,7 @@ RENDER.accueil = () => {
       <div class="actions"><button class="btn btn-primary" data-go="bibliotheque">${icon('db', 14)} ${tr('Open the library')}</button><button class="btn btn-secondary" data-go="graphe">${icon('graph', 14)} ${tr('Link graph')}</button></div>
     </div>
     <div class="kpis">
-      <button class="card kpi" data-go="bibliotheque"><span class="card-kicker">${tr('Tables')}</span><span class="kpi-value">${fmt(STATS.tables)}</span><span class="card-meta">${tr('{cols} columns in {n} databases', { cols: fmt(STATS.cols), n: APP_IDS.length })}</span></button>
+      <button class="card kpi is-lead" data-go="bibliotheque"><span class="card-kicker">${tr('Tables')}</span><span class="kpi-value">${fmt(STATS.tables)}</span><span class="card-meta">${tr('{cols} columns in {n} databases', { cols: fmt(STATS.cols), n: APP_IDS.length })}</span></button>
       <button class="card kpi" data-go="graphe"><span class="card-kicker">${tr('Links between tables')}</span><span class="kpi-value">${fmt(STATS.fks)}</span><span class="card-meta">${tr('of which {n} not declared in the database', { n: STATS.logical })}</span></button>
       <button class="card kpi" data-go="flux"><span class="card-kicker">${tr('Flows between applications')}</span><span class="kpi-value">${STATS.flux}</span><span class="card-meta">${tr('{real} real · {other} to build or make reliable', { real: STATS.reels, other: STATS.flux - STATS.reels })}</span></button>
       <button class="card kpi" data-go="doublons"><span class="card-kicker">${tr('Duplicates to decide')}</span><span class="kpi-value">${DOUBLONS.length}</span><span class="card-meta">${tr('{n} tables concerned · {crit} critical', { n: DOUBLONS.reduce((n, g) => n + g.tables.filter(o => o.table !== '—').length, 0), crit })}</span></button>
